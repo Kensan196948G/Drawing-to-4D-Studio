@@ -32,6 +32,36 @@ describe('MTEXT rotation', () => {
     expect(mtext(['11', '-1', '21', '-1'])?.rotation).toBeCloseTo(225, 6);
   });
 
+  it('falls back to 50 for a zero or non-numeric direction vector', () => {
+    expect(mtext(['11', '0', '21', '0', '50', '30'])?.rotation).toBeCloseTo(30, 6);
+    expect(mtext(['11', 'abc', '21', '1', '50', '30'])?.rotation).toBeCloseTo(30, 6);
+  });
+
+  it('normalizes 50 into 0..360', () => {
+    expect(mtext(['50', '-30'])?.rotation).toBeCloseTo(330, 6);
+  });
+
+  it('uses the direction vector when 50 is absent', () => {
+    expect(mtext(['11', '1', '21', '1'])?.rotation).toBeCloseTo(45, 6);
+  });
+
+  it('rotates a block MTEXT with the INSERT rotation', () => {
+    // prettier-ignore
+    const lines = [
+      '0', 'SECTION', '2', 'BLOCKS',
+      '0', 'BLOCK', '8', '0', '2', 'N', '70', '0', '10', '0', '20', '0',
+      '0', 'MTEXT', '8', 'T', '10', '0', '20', '0', '40', '1', '11', '0', '21', '1', '1', 'A',
+      '0', 'ENDBLK', '8', '0',
+      '0', 'ENDSEC',
+      '0', 'SECTION', '2', 'ENTITIES', '0', 'INSERT', '8', 'L', '2', 'N', '10', '0', '20', '0', '50', '30',
+      '0', 'ENDSEC', '0', 'EOF',
+    ];
+    const text = parseDxf(lines.join('\n')).entities.find(
+      (entity): entity is TextEntity => entity.type === 'text',
+    );
+    expect(text?.rotation).toBeCloseTo(120, 6);
+  });
+
   it('ignores the codes inside an R2018 embedded object', () => {
     // 埋め込みオブジェクト内では 10 が方向、11 が挿入点
     // prettier-ignore

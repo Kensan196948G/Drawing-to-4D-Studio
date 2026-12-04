@@ -136,7 +136,7 @@ Phase 1 MVP の作業項目（設計承認、WebUI実装、E2E、CI適用、Prev
 
 ## 5-7. 既知事項 K-08〜K-10 の対応（2026-12-04）
 
-- ブランチ `auto/k08-k10`。E2E 17件ほか全て成功（`docs/test.md` §10）。`docs/limitations.md` §5 の K-01〜K-10 はすべて解決。
+- ブランチ `auto/k08-k10`。E2E 19件ほか全て成功（`docs/test.md` §10）。`docs/limitations.md` §5 の K-01〜K-10 はすべて解決。
 
 ## 6. ブロッカー
 

@@ -4,6 +4,7 @@ import { computeBounds, countEntities } from '../core/dxf/parser.js';
 import { buildParts } from '../core/geometry/parts.js';
 import { makeTimeline } from '../core/timeline/model.js';
 import { validateElevations } from '../core/worktype/elevation.js';
+import { mergeCaseDictionary } from '../core/worktype/estimate.js';
 import { ApiClient } from './api.js';
 import type { AppContext, ConfirmOptions } from './context.js';
 import { mountAssign, renderAssign } from './screens/assign.js';
@@ -626,7 +627,7 @@ class App {
     state.scheduleSourceName = doc.schedule?.sourceName ?? null;
     state.assignments = doc.assignments;
     state.elevations = doc.elevations;
-    state.dictionary = mergeDictionaries(doc.dictionary ?? state.dictionary, state.dictionary);
+    state.dictionary = mergeCaseDictionary(state.dictionary, doc.dictionary ?? []);
     saveDictionary(state.dictionary);
     state.caseMeta = doc.meta;
     state.parts = [];

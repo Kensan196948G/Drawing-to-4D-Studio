@@ -126,7 +126,8 @@ function matchDictionary(layer: string, notes: string[], dictionary: readonly Di
         /* 不正な正規表現は無視 */
       }
     }
-    if (term.matchType !== 'note') {
+    // 学習した完全一致語はレイヤ名の照合だけに使う（K-03）。短いレイヤ名が注記に部分一致して誤候補になるため
+    if (term.matchType !== 'note' && !(term.matchType === 'exact' && term.source === 'learned')) {
       for (const note of normalizedNotes) {
         if (note.includes(pattern)) {
           found.push({
@@ -278,4 +279,17 @@ export function assignmentCoverage(assignments: Assignment[]): { confirmed: numb
 export function workTypeName(code: string | null): string {
   if (!code) return '未割当';
   return WORK_TYPES.find((workType) => workType.code === code)?.name ?? code;
+}
+
+/**
+ * 保存済みの案件を開くときの辞書の統合（K-07）。いまの辞書を優先し、案件側にしかない語だけを追加する。
+ * 古い案件を開いても、その後に学習した内容が巻き戻らない。
+ */
+export function mergeCaseDictionary(
+  current: readonly DictionaryTerm[],
+  fromCase: readonly DictionaryTerm[],
+): DictionaryTerm[] {
+  const key = (term: DictionaryTerm) => `${normalizeForMatch(term.pattern)}|${term.matchType}`;
+  const known = new Set(current.map(key));
+  return [...current, ...fromCase.filter((term) => !known.has(key(term)))];
 }

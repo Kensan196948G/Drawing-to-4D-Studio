@@ -129,6 +129,11 @@ Phase 1 MVP の作業項目（設計承認、WebUI実装、E2E、CI適用、Prev
 - 独立レビューでの追加修正 R-17〜R-22。直していない事項は `docs/limitations.md` §5（K-01〜K-10）。
 - PR #12 Merged（`bec318e`、2026-12-04 13:21 UTC、`quality`/`e2e` 成功）。Preview を main から再配備し 7/7 PASS（`docs/deployment.md` §4-1）。
 
+## 5-6. 仕様判断 K-01〜K-07 の実装（2026-12-04）
+
+- 利用者が番号選択で全件「1（推奨）」を選択。ブランチ `auto/k-decisions` で実装（`docs/test.md` §9）。
+- 検証: 単体64・結合11・E2E14 ほか全て成功。残る既知事項は `docs/limitations.md` §5 の K-08〜K-10。
+
 ## 6. ブロッカー
 
 過去の3件はすべて解消した。

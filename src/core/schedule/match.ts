@@ -18,8 +18,17 @@ export function matchScheduleRow(
   workTypeName: string,
   rows: readonly ScheduleRow[],
 ): ScheduleRow | undefined {
-  const byCode = rows.find((row) => row.code !== '' && row.code === workTypeCode);
-  if (byCode) return byCode;
+  // 同じ工種コードの行が複数ある（工程の分割）ときは、最初の開始〜最後の終了を1期間とする（K-04）
+  const byCode = rows.filter((row) => row.code !== '' && row.code === workTypeCode);
+  const first = byCode[0];
+  if (first) {
+    if (byCode.length === 1) return first;
+    return {
+      ...first,
+      start: Math.min(...byCode.map((row) => row.start)),
+      end: Math.max(...byCode.map((row) => row.end)),
+    };
+  }
 
   const base = normalizeForMatch(baseWorkName(workTypeName));
   const full = normalizeForMatch(workTypeName);

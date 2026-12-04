@@ -113,10 +113,8 @@ export function applyElevationNotes(
     entry.enabled = true;
     applied.push(note);
   }
-  // 上下が逆転した場合は入れ替え（数値入力の取り違えを安全側に倒す）
-  for (const entry of next) {
-    if (entry.enabled && entry.top < entry.bottom) [entry.top, entry.bottom] = [entry.bottom, entry.top];
-  }
+  // 上下が逆転しても入れ替えない（K-01、2026-12-04 の判断）。注記の値を天端のまま残し、
+  // validateElevations の「天端は底面より高い必要があります」で担当者に底面を直してもらう。
   return { elevations: next, applied };
 }
 

@@ -165,6 +165,9 @@ export function mountView4d(ctx: AppContext, root: HTMLElement): void {
       scene = new StudioScene(canvas, state.workTypes, state.theme);
       scene.setParts(state.parts);
       scene.setView('iso');
+      // テーマ切替などで再描画しても、選んでいた工種・部材の強調を戻す（K-09）
+      if (state.highlightCode) scene.highlightWorkType(state.highlightCode);
+      if (state.selectedPartId) scene.highlight(state.selectedPartId);
     } catch (error) {
       const stage = root.querySelector('[data-stage]');
       if (stage) {

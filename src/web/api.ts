@@ -73,14 +73,15 @@ export class ApiClient {
     }
   }
 
-  async listCases(): Promise<CaseSummary[]> {
+  /** サーバの案件一覧。取得できなかったときは null（「0件」と区別する）。 */
+  async listCases(): Promise<CaseSummary[] | null> {
     try {
       const body = await requestJson<{ cases: CaseSummary[] }>('/api/cases');
       this.state = 'online';
       return body.cases;
     } catch {
       this.state = 'offline';
-      return [];
+      return null;
     }
   }
 

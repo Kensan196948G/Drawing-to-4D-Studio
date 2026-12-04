@@ -460,6 +460,20 @@ class App {
         return;
       }
     }
+    // ブラウザに無くても、サーバにだけ同じコードの案件があれば上書き前に確認する（K-10）
+    if (!existing && !overwriteConfirmed && state.api === 'online') {
+      const remote = (await this.api.listCases())?.find((item) => item.code === code);
+      const sameRemoteDrawing = remote?.drawing?.filename === state.drawingSource?.filename;
+      if (remote && (code !== state.caseMeta.code || !sameRemoteDrawing)) {
+        this.openConfirm({
+          title: 'サーバの案件を上書き',
+          body: `案件コード「${code}」（${remote.name}）はサーバに保存されています。上書きすると元の内容には戻せません。`,
+          confirmLabel: '上書きする',
+          onConfirm: () => void this.handleSave(true),
+        });
+        return;
+      }
+    }
     state.caseMeta = { code, name, description, updatedAt: new Date().toISOString() };
     const doc = buildDocument(state);
     const local = saveLocalCase(doc);
@@ -507,24 +521,33 @@ class App {
     if (!list) return;
     list.innerHTML = '<div class="loading"><span class="spinner"></span>案件を読み込んでいます…</div>';
     const local = listLocalCases();
-    const remote = this.state.api === 'online' ? await this.api.listCases() : [];
+    const fetched = this.state.api === 'online' ? await this.api.listCases() : [];
+    // サーバに接続できなかったときは「0件」と誤解しないよう明示する（K-08）
+    const remoteFailed = fetched === null;
+    const remote = fetched ?? [];
+    const notice = remoteFailed
+      ? '<div class="warn" role="status" data-testid="open-remote-failed">サーバの案件一覧を取得できませんでした。ブラウザに保存した案件だけを表示しています。</div>'
+      : '';
     const codes = [...new Set([...local.map((item) => item.code), ...remote.map((item) => item.code)])];
     if (codes.length === 0) {
-      list.innerHTML =
-        '<div class="empty"><b>保存された案件はありません</b>SCR-05の「保存」から案件を保存できます。</div>';
+      list.innerHTML = remoteFailed
+        ? `${notice}<div class="empty"><b>ブラウザに保存した案件はありません</b>サーバに接続できるようになってから、もう一度開いてください。</div>`
+        : '<div class="empty"><b>保存された案件はありません</b>SCR-05の「保存」から案件を保存できます。</div>';
       return;
     }
-    list.innerHTML = codes
-      .map((code) => {
-        const localCase = local.find((item) => item.code === code);
-        const remoteCase = remote.find((item) => item.code === code);
-        const name = localCase?.name ?? remoteCase?.name ?? code;
-        const updated = localCase?.updatedAt ?? remoteCase?.updatedAt ?? '';
-        const parts = localCase?.parts ? `${localCase.parts} 部材` : '';
-        const badge = remoteCase
-          ? '<span class="pill info">サーバ</span>'
-          : '<span class="pill mute">ブラウザ</span>';
-        return `<div class="case-item">
+    list.innerHTML =
+      notice +
+      codes
+        .map((code) => {
+          const localCase = local.find((item) => item.code === code);
+          const remoteCase = remote.find((item) => item.code === code);
+          const name = localCase?.name ?? remoteCase?.name ?? code;
+          const updated = localCase?.updatedAt ?? remoteCase?.updatedAt ?? '';
+          const parts = localCase?.parts ? `${localCase.parts} 部材` : '';
+          const badge = remoteCase
+            ? '<span class="pill info">サーバ</span>'
+            : '<span class="pill mute">ブラウザ</span>';
+          return `<div class="case-item">
           <div class="ci-main">
             <b>${escapeHtml(name)}</b>
             <small>${escapeHtml(code)} ・ ${fmtDateTime(updated)} ${parts ? `・ ${parts}` : ''} ${remoteCase ? `・ revision ${remoteCase.revision}` : ''}</small>
@@ -535,8 +558,8 @@ class App {
             ${localCase ? `<button class="btn s danger" type="button" data-delete-case="${escapeHtml(code)}">削除</button>` : ''}
           </div>
         </div>`;
-      })
-      .join('');
+        })
+        .join('');
 
     list.querySelectorAll<HTMLButtonElement>('[data-open-case]').forEach((button) => {
       button.addEventListener('click', () => {

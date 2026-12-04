@@ -148,3 +148,47 @@ test.describe('decisions (2026-12-04)', () => {
     expect(JSON.parse(learned[0] ?? '{}')).toMatchObject({ pattern: 'Layer3', workTypeCode: '045' });
   });
 });
+
+test.describe('known issues K-08〜K-10 (2026-12-04)', () => {
+  test('K-08: the open dialog says when the server list could not be loaded', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#api-status')).toHaveAttribute('data-state', 'online');
+    await page.route('**/api/cases', (route) => route.abort());
+    await page.locator('#btn-open').click();
+    const list = page.locator('#open-list');
+    await expect(list).toContainText('サーバの案件一覧を取得できませんでした');
+    await expect(list).not.toContainText('保存された案件はありません');
+  });
+
+  test('K-09: the work-type highlight survives a re-render (theme switch)', async ({ page }) => {
+    await openAssignWithSample(page);
+    await generateParts(page);
+    await page.getByTestId('next').click();
+    await expect(page.getByTestId('screen-4d')).toBeVisible();
+    await page.locator('[data-legend-code="040"]').click();
+    await expect(page.getByTestId('canvas-3d')).toHaveAttribute('data-highlighted', '040');
+    await page.locator('#btn-theme').click();
+    await expect(page.getByTestId('canvas-3d')).toHaveAttribute('data-highlighted', '040');
+    await expect(page.locator('[data-legend-code="040"]')).toHaveClass(/on/);
+  });
+
+  test('K-10: saving over a case that exists only on the server asks first', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#file-input').setInputFiles({
+      name: 'other.dxf',
+      mimeType: 'application/dxf',
+      buffer: Buffer.from(smallDxf),
+    });
+    await expect(page.getByTestId('stat-layers')).toHaveText('1');
+    await page.locator('#btn-save').click();
+    await page.locator('#case-code').fill('SAMPLE-KANPEKI');
+    await page.locator('#case-name').fill('サーバにだけある案件');
+    await page.locator('#save-submit').click();
+    const confirm = page.locator('#confirm-dialog');
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('上書き');
+    // 元のサンプルを壊さないよう、ここでは上書きしない
+    await page.getByRole('button', { name: '戻る' }).click();
+    await expect(confirm).not.toBeVisible();
+  });
+});

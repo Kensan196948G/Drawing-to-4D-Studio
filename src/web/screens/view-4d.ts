@@ -264,6 +264,9 @@ export function mountView4d(ctx: AppContext, root: HTMLElement): void {
     button.addEventListener('click', () => {
       const code = button.dataset.legendCode ?? null;
       state.highlightCode = state.highlightCode === code ? null : code;
+      // 工種の強調と部材の選択は同時に1つだけ（再描画後の復元で表示が変わらないように）
+      state.selectedPartId = null;
+      root.querySelectorAll('[data-part-id]').forEach((element) => element.classList.remove('on'));
       scene?.highlightWorkType(state.highlightCode);
       root.querySelectorAll('[data-legend-code]').forEach((element) => {
         element.classList.toggle('on', element.getAttribute('data-legend-code') === state.highlightCode);
@@ -275,6 +278,8 @@ export function mountView4d(ctx: AppContext, root: HTMLElement): void {
     button.addEventListener('click', () => {
       const id = button.dataset.partId ?? null;
       state.selectedPartId = state.selectedPartId === id ? null : id;
+      state.highlightCode = null;
+      root.querySelectorAll('[data-legend-code]').forEach((element) => element.classList.remove('on'));
       scene?.highlight(state.selectedPartId);
       root.querySelectorAll('[data-part-id]').forEach((element) => {
         element.classList.toggle('on', element.getAttribute('data-part-id') === state.selectedPartId);

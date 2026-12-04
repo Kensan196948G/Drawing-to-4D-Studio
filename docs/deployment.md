@@ -86,6 +86,16 @@ systemd unit と tunnel 設定は `deploy/systemd/` に置く（実装後）。
 - 画面の実操作確認は、利用者が Access へログインして公開URL上で実施済み（2026-11-18 10:46 JST）。
 - ローカルE2E（`pnpm test:e2e`）は同じビルドを `127.0.0.1:8791` で配信して実行している。
 
+### 4-1. 再配備（2026-12-04 22:21 JST、main `bec318e` / PR #12）
+
+| 項目                 | 結果                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 手順                 | Preview の配備元（main checkout）を `git pull --ff-only` → `pnpm install --frozen-lockfile` → `pnpm deploy:preview` |
+| `verify-preview.mjs` | **7/7 PASS**（公開/ローカル healthz、Access 302、工種10、辞書41、案件、CSP）                                        |
+| 日付の修正（R-09）   | `GET /api/cases/SAMPLE-KANPEKI` の工程が 2027-04-01〜2028-03-24（API は Asia/Tokyo で稼働）                         |
+| 不正JSON（R-11）     | `POST /api/dictionary/learn` に壊れたJSON → 400                                                                     |
+| 画面操作             | 未実施（Access の OTP ログインが必要）。同じビルドでローカル E2E 13件成功                                           |
+
 ## 5. 復旧・ロールバック
 
 | 事象                        | 対応                                                                                                                                                      |

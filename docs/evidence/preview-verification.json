@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T13:28:23.734Z",
+  "generatedAt": "2026-12-04T13:21:27.883Z",
   "generator": "scripts/verify-preview.mjs",
   "publicBase": "https://d4d.mirai-dx-platform.com",
   "localBase": "http://127.0.0.1:8792",
@@ -37,7 +37,7 @@
     {
       "name": "cases include SAMPLE-KANPEKI",
       "ok": true,
-      "detail": "VERIFY-CORE-01,SAMPLE-KANPEKI"
+      "detail": "SAMPLE-2026-11,VERIFY-CORE-01,SAMPLE-KANPEKI"
     },
     {
       "name": "origin security headers",

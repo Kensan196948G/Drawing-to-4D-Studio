@@ -54,7 +54,7 @@ try {
   record(
     'public / redirects to Cloudflare Access',
     publicRoot.status === 302 && location.includes('cloudflareaccess.com'),
-    `status=${publicRoot.status} location=${location.slice(0, 60)}…`,
+    `status=${publicRoot.status} location=${location.includes('cloudflareaccess.com') ? '*.cloudflareaccess.com' : 'other'}`,
   );
 
   const workTypes = await get(`${LOCAL_BASE}/api/catalog/work-types`);

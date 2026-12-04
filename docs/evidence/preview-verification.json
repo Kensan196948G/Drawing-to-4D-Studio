@@ -22,7 +22,7 @@
     {
       "name": "public / redirects to Cloudflare Access",
       "ok": true,
-      "detail": "status=302 location=https://winter-lake-f4c9.cloudflareaccess.com/cdn-cgi/access…"
+      "detail": "status=302 location=*.cloudflareaccess.com"
     },
     {
       "name": "catalog work-types = 10",

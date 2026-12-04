@@ -414,4 +414,4 @@ https://d4d.mirai-dx-platform.com  →  Cloudflare Access  →  Tunnel  →  127
 
 <p align="center"><b>🏗️ 図面を、現場の共通言語に。</b></p>
 
-<p align="center"><sub>Drawing-to-4D Studio ／ Phase 1 ／ 社内利用（private）</sub></p>
+<p align="center"><sub>Drawing-to-4D Studio ／ Phase 1 ／ 社内利用</sub></p>

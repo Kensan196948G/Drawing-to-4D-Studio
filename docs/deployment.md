@@ -59,26 +59,26 @@ systemd unit と tunnel 設定は `deploy/systemd/` に置く（実装後）。
 
 ## 4. 検証記録（2026-11-18 09:16 JST / Preview基盤）
 
-| 項目               | 実測値                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| URL                | `https://d4d.mirai-dx-platform.com`                                                                                                              |
-| 対象commit         | `406c462`（main / PR #3 マージコミット、UI文言修正）                                                                                             |
-| 配備日時           | 2026-11-18 09:16 JST（基盤）/ 09:53 JST（UI）/ 10:16 JST（main反映）/ **10:39 JST（文言修正）**                                                  |
-| Tunnel             | `drawing-to-4d` / `5cf82d33-4615-49c9-a4ba-a031310e4760` / 4コネクション（nrt01, nrt05, nrt14, nrt18）                                           |
-| DNS                | `d4d` CNAME → `5cf82d33-….cfargotunnel.com`（proxied）                                                                                           |
-| systemd            | `drawing-to-4d-api.service`（active）、`drawing-to-4d-tunnel.service`（active）                                                                  |
-| API                | `127.0.0.1:8792`                                                                                                                                 |
-| DB                 | `d4d_studio_preview`（migration/seed/verify PASS）                                                                                               |
-| Access             | アプリ `Drawing-to-4D Studio Preview`（`84df45bf-b4cc-4b3a-8006-b42670668690`）、OTP、許可: `kensan1969@gmail.com` / `mirai-const.co.jp`、12時間 |
-| Access（health）   | `/healthz` のみ bypass（`3d1f6243-3c52-4117-b945-f6541e7c8366`）。状態のみでデータなし                                                           |
-| `/healthz`（公開） | 200 / `{"status":"ok","env":"preview","db":{"ok":true}}`                                                                                         |
-| `/`（未認証）      | 302 → `winter-lake-f4c9.cloudflareaccess.com` のログイン                                                                                         |
-| 静的配信           | 200、CSP / X-Frame-Options / nosniff 付与                                                                                                        |
-| API（カタログ）    | 工種10件 / 辞書40件 / 案件 `SAMPLE-KANPEKI`                                                                                                      |
-| UI配信             | origin `/` の title=`Drawing-to-4D Studio`、bundle に「工種の割り当て」を確認                                                                    |
-| F1 実操作（画面）  | **利用者が公開URLで確認済み**（2026-11-18 10:46 JST、Accessログイン後にF1を操作、回答「1」）。ローカルE2Eも9件成功                               |
-| 保存→再読込        | APIレベルで成功（`VERIFY-CORE-01`、66要素・10工程・20割当・10標高）                                                                              |
-| スクリーンショット | `docs/evidence/screens/01-import.png` 〜 `06-save-dialog.png`（ローカルE2Eで撮影）                                                               |
+| 項目               | 実測値                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| URL                | `https://d4d.mirai-dx-platform.com`                                                                                |
+| 対象commit         | `406c462`（main / PR #3 マージコミット、UI文言修正）                                                               |
+| 配備日時           | 2026-11-18 09:16 JST（基盤）/ 09:53 JST（UI）/ 10:16 JST（main反映）/ **10:39 JST（文言修正）**                    |
+| Tunnel             | `drawing-to-4d` / （ID は `deploy/cloudflared/drawing-to-4d.yml`） / 4コネクション（nrt01, nrt05, nrt14, nrt18）   |
+| DNS                | `d4d` CNAME → `<tunnel-id>.cfargotunnel.com`（proxied）                                                            |
+| systemd            | `drawing-to-4d-api.service`（active）、`drawing-to-4d-tunnel.service`（active）                                    |
+| API                | `127.0.0.1:8792`                                                                                                   |
+| DB                 | `d4d_studio_preview`（migration/seed/verify PASS）                                                                 |
+| Access             | アプリ `Drawing-to-4D Studio Preview`、OTP、許可: 管理者の個人アドレス / `mirai-const.co.jp`、12時間               |
+| Access（health）   | `/healthz` のみ bypass。状態のみでデータなし                                                                       |
+| `/healthz`（公開） | 200 / `{"status":"ok","env":"preview","db":{"ok":true}}`                                                           |
+| `/`（未認証）      | 302 → Cloudflare Access（`*.cloudflareaccess.com`） のログイン                                                     |
+| 静的配信           | 200、CSP / X-Frame-Options / nosniff 付与                                                                          |
+| API（カタログ）    | 工種10件 / 辞書40件 / 案件 `SAMPLE-KANPEKI`                                                                        |
+| UI配信             | origin `/` の title=`Drawing-to-4D Studio`、bundle に「工種の割り当て」を確認                                      |
+| F1 実操作（画面）  | **利用者が公開URLで確認済み**（2026-11-18 10:46 JST、Accessログイン後にF1を操作、回答「1」）。ローカルE2Eも9件成功 |
+| 保存→再読込        | APIレベルで成功（`VERIFY-CORE-01`、66要素・10工程・20割当・10標高）                                                |
+| スクリーンショット | `docs/evidence/screens/01-import.png` 〜 `06-save-dialog.png`（ローカルE2Eで撮影）                                 |
 
 ### 注意
 

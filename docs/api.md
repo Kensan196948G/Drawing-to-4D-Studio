@@ -4,7 +4,7 @@
 
 ## 1. 認証
 
-- 書き込み（POST/PUT）は、環境変数 `APP_TOKEN` が設定されている場合 `X-App-Token` ヘッダーが必要。
+- 書き込み（POST/PUT/DELETE 等の GET 以外）は、環境変数 `APP_TOKEN` が設定されている場合、パスに関係なく `X-App-Token` ヘッダーが必要（`/%61pi/...` のようなエンコード済みパスでも検査を外れない。2026-12-04 修正）。
 - 未設定（開発・テスト）では不要。
 - Preview では Cloudflare Access を前段に置く予定。多層防御として `APP_TOKEN` も設定できる。
 - 認証失敗は `401` / `ERR-401`。値はログへ出さない。
@@ -15,13 +15,14 @@
 { "error": { "code": "ERR-422", "message": "drawing.meta.entityCount: ..." } }
 ```
 
-| ステータス | コード | 意味 |
-| --- | --- | --- |
-| 400 | `ERR-422` | 入力検証エラー |
-| 401 | `ERR-401` | トークン不足・不一致 |
-| 404 | `ERR-404` | 対象なし |
-| 413 | `ERR-413` | 送信データが大きすぎる（上限12MB） |
-| 500 | `ERR-500` | サーバ内部エラー（詳細はログのみ） |
+| ステータス | コード    | 意味                                                                   |
+| ---------- | --------- | ---------------------------------------------------------------------- |
+| 400        | `ERR-422` | 入力検証エラー                                                         |
+| 401        | `ERR-401` | トークン不足・不一致                                                   |
+| 404        | `ERR-404` | 対象なし                                                               |
+| 400        | `ERR-422` | 不正なJSONなど送信データの形式誤り（2026-12-04 から 500 ではなく 400） |
+| 413        | `ERR-413` | 送信データが大きすぎる（上限12MB）                                     |
+| 500        | `ERR-500` | サーバ内部エラー（詳細はログのみ）                                     |
 
 ## 3. エンドポイント
 
@@ -140,7 +141,9 @@ curl -s -X POST http://127.0.0.1:8790/api/dictionary/learn \
     },
     "schedule": {
       "sourceName": "seawall_plan.dxf の工程表",
-      "rows": [{ "code": "010", "name": "準備工・汚濁防止膜設置", "start": 1806537600000, "end": 1808956800000 }],
+      "rows": [
+        { "code": "010", "name": "準備工・汚濁防止膜設置", "start": 1806537600000, "end": 1808956800000 }
+      ],
       "badRows": [],
       "columns": { "code": 0, "name": 1, "start": 2, "end": 3 }
     },
@@ -160,7 +163,12 @@ curl -s -X POST http://127.0.0.1:8790/api/dictionary/learn \
 {
   "meta": { "name": "案件名", "description": "説明" },
   "drawing": { "meta": { "...": "..." }, "layers": [], "entities": [] },
-  "schedule": { "sourceName": "…", "rows": [], "badRows": [], "columns": { "code": 0, "name": 1, "start": 2, "end": 3 } },
+  "schedule": {
+    "sourceName": "…",
+    "rows": [],
+    "badRows": [],
+    "columns": { "code": 0, "name": 1, "start": 2, "end": 3 }
+  },
   "assignments": [],
   "elevations": []
 }

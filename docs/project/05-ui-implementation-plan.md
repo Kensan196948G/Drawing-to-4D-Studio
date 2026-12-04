@@ -1,6 +1,6 @@
 # 05 UI Implementation Plan — SCR-01〜05 / DLG-01・02
 
-版: v1.0（2026-11-18） / 状態: 設計承認待ち（実装前の準備）
+版: v1.0（2026-11-18） / 状態: 実装済み（本書は実装前の計画。実際の構成は `src/web/**` と `03-design.md` §6 が正）
 
 ## 1. 方針
 
@@ -126,27 +126,27 @@ interface AppState {
 
 ## 5. E2E 用 test id
 
-| 画面 | data-testid |
-| --- | --- |
-| 共通 | `app`, `step-nav`, `step-1..5`, `toast`, `api-status` |
-| SCR-01 | `dropzone`, `file-input`, `load-sample`, `stat-entities`, `stat-layers`, `warning-list`, `next` |
-| SCR-02 | `layer-table`, `row-<layer>`, `select-<layer>`, `confirm-<layer>`, `bulk-confirm`, `pending-count`, `next` |
-| SCR-03 | `elevation-table`, `top-040`, `bottom-040`, `sequence-040`, `apply-all-notes`, `next` |
-| SCR-04 | `generate`, `part-count`, `warning-list`, `next` |
+| 画面   | data-testid                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------- |
+| 共通   | `app`, `step-nav`, `step-1..5`, `toast`, `api-status`                                                       |
+| SCR-01 | `dropzone`, `file-input`, `load-sample`, `stat-entities`, `stat-layers`, `warning-list`, `next`             |
+| SCR-02 | `layer-table`, `row-<layer>`, `select-<layer>`, `confirm-<layer>`, `bulk-confirm`, `pending-count`, `next`  |
+| SCR-03 | `elevation-table`, `top-040`, `bottom-040`, `sequence-040`, `apply-all-notes`, `next`                       |
+| SCR-04 | `generate`, `part-count`, `warning-list`, `next`                                                            |
 | SCR-05 | `canvas-3d`, `play`, `pause`, `date-input`, `date-slider`, `speed`, `view-iso`, `view-top`, `gantt`, `save` |
-| DLG-01 | `save-dialog`, `case-code`, `case-name`, `case-list`, `open-case-<code>` |
+| DLG-01 | `save-dialog`, `case-code`, `case-name`, `case-list`, `open-case-<code>`                                    |
 
 ## 6. E2E シナリオ
 
-| ID | 内容 | 期待 |
-| --- | --- | --- |
-| E2E-F1 | サンプル読込→一括確定→注記反映→3D生成→再生→日付移動 | 29部材、040=5、工程が進む |
-| E2E-F2 | F1後、保存→再読込 | 部材数・工種・標高一致 |
-| E2E-F3 | Layer3 を手動で 045 に修正→辞書登録→再推定 | 信頼度100% |
-| E2E-EMPTY | 初期表示 | ドロップゾーン、KPI 0 |
-| E2E-ERROR | 不正ファイル | ERR-102、入力保持 |
-| E2E-A11Y | キーボードのみで F1 | 完了、フォーカス可視 |
-| E2E-PREVIEW | Preview 上で F1（Accessログイン後） | 同一結果 |
+| ID          | 内容                                                | 期待                      |
+| ----------- | --------------------------------------------------- | ------------------------- |
+| E2E-F1      | サンプル読込→一括確定→注記反映→3D生成→再生→日付移動 | 29部材、040=5、工程が進む |
+| E2E-F2      | F1後、保存→再読込                                   | 部材数・工種・標高一致    |
+| E2E-F3      | Layer3 を手動で 045 に修正→辞書登録→再推定          | 信頼度100%                |
+| E2E-EMPTY   | 初期表示                                            | ドロップゾーン、KPI 0     |
+| E2E-ERROR   | 不正ファイル                                        | ERR-102、入力保持         |
+| E2E-A11Y    | キーボードのみで F1                                 | 完了、フォーカス可視      |
+| E2E-PREVIEW | Preview 上で F1（Accessログイン後）                 | 同一結果                  |
 
 ## 7. 実装順（承認後）
 
@@ -161,11 +161,11 @@ interface AppState {
 
 ## 8. リスク
 
-| リスク | 対応 |
-| --- | --- |
-| three.js のバンドルサイズ | Standalone で数MB。許容。必要なら遅延読込 |
-| 大きな図面の描画 | 部材上限5,000、プレビューは線のみ、必要なら間引き |
-| クリッピングの負荷 | 材質ごとにクリップ面。部材数が多い場合は間引き |
-| localStorage 容量 | サイズ検査、API保存、図面再取込 |
-| ブラウザ差異 | Chromium を基準。WebGL2 非対応時はメッセージ |
-| アクセシビリティ | axe + キーボードE2E、色だけに依存しない |
+| リスク                    | 対応                                              |
+| ------------------------- | ------------------------------------------------- |
+| three.js のバンドルサイズ | Standalone で数MB。許容。必要なら遅延読込         |
+| 大きな図面の描画          | 部材上限5,000、プレビューは線のみ、必要なら間引き |
+| クリッピングの負荷        | 材質ごとにクリップ面。部材数が多い場合は間引き    |
+| localStorage 容量         | サイズ検査、API保存、図面再取込                   |
+| ブラウザ差異              | Chromium を基準。WebGL2 非対応時はメッセージ      |
+| アクセシビリティ          | axe + キーボードE2E、色だけに依存しない           |

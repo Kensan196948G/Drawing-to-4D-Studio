@@ -2,11 +2,11 @@
 
 ## 1. データベース
 
-| DB | 用途 | 接続 |
-| --- | --- | --- |
-| `d4d_studio` | 開発 | `postgresql:///d4d_studio?host=/var/run/postgresql` |
-| `d4d_studio_test` | テスト（毎回作り直す） | `postgresql:///d4d_studio_test?host=/var/run/postgresql` |
-| `d4d_studio_preview` | Preview（計画） | Preview サービス専用 |
+| DB                   | 用途                   | 接続                                                     |
+| -------------------- | ---------------------- | -------------------------------------------------------- |
+| `d4d_studio`         | 開発                   | `postgresql:///d4d_studio?host=/var/run/postgresql`      |
+| `d4d_studio_test`    | テスト（毎回作り直す） | `postgresql:///d4d_studio_test?host=/var/run/postgresql` |
+| `d4d_studio_preview` | Preview（計画）        | Preview サービス専用                                     |
 
 - 認証情報は環境変数 `DATABASE_URL` / `TEST_DATABASE_URL` で渡す。値を文書・ログへ書かない。
 - ローカルPostgreSQLは `127.0.0.1` / Unix socket のみ。インターネットへ公開しない。
@@ -66,15 +66,15 @@ pnpm db:reset --yes
 
 ## 6. Schema
 
-| テーブル | 役割 | 主な制約 |
-| --- | --- | --- |
-| `work_types` | 工種マスタ | PK `code`（3桁）、`sequence` は4種 |
-| `dictionary_terms` | 工種辞書 | `UNIQUE(pattern, match_type)`、FK `work_type_code` |
-| `cases` | 案件 | `UNIQUE(code)`、`revision > 0` |
-| `case_drawings` | 図面（メタ＋要素JSON） | PK `case_id`、FK CASCADE |
-| `case_schedule_rows` | 工程行 | FK CASCADE、`end_date >= start_date` |
-| `case_assignments` | 工種割当 | `UNIQUE(case_id, layer)`、FK CASCADE |
-| `case_elevations` | 標高 | PK `(case_id, work_type_code)`、有効時 `top > bottom` |
+| テーブル             | 役割                   | 主な制約                                              |
+| -------------------- | ---------------------- | ----------------------------------------------------- |
+| `work_types`         | 工種マスタ             | PK `code`（3桁）、`sequence` は4種                    |
+| `dictionary_terms`   | 工種辞書               | `UNIQUE(pattern, match_type)`、FK `work_type_code`    |
+| `cases`              | 案件                   | `UNIQUE(code)`、`revision > 0`                        |
+| `case_drawings`      | 図面（メタ＋要素JSON） | PK `case_id`、FK CASCADE                              |
+| `case_schedule_rows` | 工程行                 | FK CASCADE、`end_date >= start_date`                  |
+| `case_assignments`   | 工種割当               | `UNIQUE(case_id, layer)`、FK CASCADE                  |
+| `case_elevations`    | 標高                   | PK `(case_id, work_type_code)`、有効時 `top > bottom` |
 
 ### 設計メモ
 

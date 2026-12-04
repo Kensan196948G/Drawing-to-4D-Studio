@@ -1,7 +1,7 @@
 import sampleScheduleCsv from '../public/samples/schedule.csv?raw';
 import sampleDxf from '../public/samples/seawall_plan.dxf?raw';
 import { parseDxf, decodeDxfBuffer } from '../../core/dxf/parser.js';
-import { parseScheduleCsv } from '../../core/schedule/csv.js';
+import { decodeScheduleBuffer, parseScheduleCsv } from '../../core/schedule/csv.js';
 import { estimateAssignments } from '../../core/worktype/estimate.js';
 import { defaultElevations } from '../../core/worktype/elevation.js';
 import type { AppContext } from '../context.js';
@@ -249,7 +249,7 @@ async function loadFiles(ctx: AppContext, files: File[]): Promise<void> {
         applyDrawing(ctx, drawing, { filename: file.name, sizeBytes: file.size, sha256 });
         drawingLoaded = true;
       } else if (name.endsWith('.csv') || name.endsWith('.txt')) {
-        const schedule = parseScheduleCsv(await file.text(), file.name);
+        const schedule = parseScheduleCsv(decodeScheduleBuffer(await file.arrayBuffer()), file.name);
         applySchedule(ctx, schedule);
         scheduleLoaded = true;
       } else {

@@ -59,7 +59,11 @@ try {
 
   const workTypes = await get(`${LOCAL_BASE}/api/catalog/work-types`);
   const workTypeBody = JSON.parse(workTypes.text);
-  record('catalog work-types = 10', workTypeBody.workTypes?.length === 10, `${workTypeBody.workTypes?.length}`);
+  record(
+    'catalog work-types = 10',
+    workTypeBody.workTypes?.length === 10,
+    `${workTypeBody.workTypes?.length}`,
+  );
 
   const dictionary = await get(`${LOCAL_BASE}/api/catalog/dictionary`);
   const dictionaryBody = JSON.parse(dictionary.text);
@@ -68,7 +72,11 @@ try {
   const cases = await get(`${LOCAL_BASE}/api/cases`);
   const caseBody = JSON.parse(cases.text);
   const hasSample = caseBody.cases?.some((item) => item.code === 'SAMPLE-KANPEKI');
-  record('cases include SAMPLE-KANPEKI', Boolean(hasSample), caseBody.cases?.map((item) => item.code).join(',') ?? '');
+  record(
+    'cases include SAMPLE-KANPEKI',
+    Boolean(hasSample),
+    caseBody.cases?.map((item) => item.code).join(',') ?? '',
+  );
 
   const root = await get(`${LOCAL_BASE}/`);
   const csp = root.headers['content-security-policy'] ?? '';
@@ -91,7 +99,13 @@ const evidence = {
   checks,
 };
 mkdirSync(`${ROOT}docs/evidence`, { recursive: true });
-writeFileSync(`${ROOT}docs/evidence/preview-verification.json`, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
+writeFileSync(
+  `${ROOT}docs/evidence/preview-verification.json`,
+  `${JSON.stringify(evidence, null, 2)}\n`,
+  'utf8',
+);
 console.info(`\nEVIDENCE: docs/evidence/preview-verification.json`);
-console.info(`RESULT: ${ok ? 'PASS' : 'FAIL'} (${checks.filter((check) => check.ok).length}/${checks.length})`);
+console.info(
+  `RESULT: ${ok ? 'PASS' : 'FAIL'} (${checks.filter((check) => check.ok).length}/${checks.length})`,
+);
 if (!ok) process.exitCode = 1;

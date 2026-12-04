@@ -56,6 +56,8 @@ class App {
   private toastTimer: number | undefined;
   private confirmAction: (() => void) | null = null;
   private lastRenderedStep: Step | null = null;
+  /** 3D部材を生成した時点の入力（割当・標高・工程）。変わったら生成結果を破棄する。 */
+  private partsSignature = '';
   private readonly ctx: AppContext;
 
   constructor() {
@@ -149,7 +151,9 @@ class App {
       this.cleanup();
       this.cleanup = null;
     }
+    this.discardStaleParts();
     const stepChanged = this.lastRenderedStep !== this.state.step;
+    const restore = stepChanged ? null : this.captureViewState();
     this.renderHeader();
     this.renderNav();
     const screen = screenFor(this.state.step);
@@ -158,8 +162,61 @@ class App {
     if (stepChanged) {
       enterView(this.main);
       this.main.focus({ preventScroll: true });
+    } else if (restore) {
+      restore();
     }
     this.lastRenderedStep = this.state.step;
+  }
+
+  private inputSignature(): string {
+    const { state } = this;
+    return JSON.stringify([
+      state.assignments.map((item) => [item.layer, item.workTypeCode, item.confirmed, item.excluded]),
+      state.elevations,
+      state.schedule?.rows ?? [],
+    ]);
+  }
+
+  /** 割当・標高・工程を変えた後に、古い3D部材で4Dを再生・保存しないよう生成結果を破棄する。 */
+  private discardStaleParts(): void {
+    const { state } = this;
+    if (state.parts.length === 0 || this.inputSignature() === this.partsSignature) return;
+    state.parts = [];
+    state.buildWarnings = [];
+    state.buildUnmatched = [];
+    state.timeline = null;
+    state.playing = false;
+    state.selectedPartId = null;
+    if (state.step === 5) state.step = 4;
+  }
+
+  /**
+   * 同じステップ内の再描画（選択の変更など）で、キーボードのフォーカスと表のスクロール位置を保つ。
+   * 戻り値は描画後に呼ぶ復元関数。
+   */
+  private captureViewState(): (() => void) | null {
+    const scrollers = [...this.main.querySelectorAll<HTMLElement>('.table-wrap, .note-list, .part-list')].map(
+      (element) => element.scrollTop,
+    );
+    const active = document.activeElement;
+    let selector: string | null = null;
+    if (active instanceof HTMLElement && this.main.contains(active)) {
+      const attrs = Object.entries(active.dataset).map(
+        ([key, value]) =>
+          `[data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(value ?? '')}"]`,
+      );
+      if (active.id) selector = `#${CSS.escape(active.id)}`;
+      else if (attrs.length > 0) selector = `${active.tagName.toLowerCase()}${attrs.join('')}`;
+    }
+    return () => {
+      this.main
+        .querySelectorAll<HTMLElement>('.table-wrap, .note-list, .part-list')
+        .forEach((element, index) => {
+          const top = scrollers[index];
+          if (top) element.scrollTop = top;
+        });
+      if (selector) this.main.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    };
   }
 
   /** 作業画面の先頭に「何番目の何をしているか」を出す。左のナビを見なくても現在地が分かる。 */
@@ -267,7 +324,10 @@ class App {
     const { state } = this;
     if (step === 1) return true;
     if (!state.drawing) return false;
-    if (step === 5) return state.parts.length > 0 && state.schedule !== null;
+    if (step === 5) {
+      this.discardStaleParts();
+      return state.parts.length > 0 && state.schedule !== null;
+    }
     return true;
   }
 
@@ -296,6 +356,7 @@ class App {
       state.timeline = null;
       state.currentDate = 0;
     }
+    this.partsSignature = this.inputSignature();
     state.selectedPartId = null;
     state.highlightCode = null;
     return state.parts.length > 0;
@@ -360,7 +421,7 @@ class App {
     if (dialog && !dialog.open) dialog.showModal();
   }
 
-  private async handleSave(): Promise<void> {
+  private async handleSave(overwriteConfirmed = false): Promise<void> {
     const { state } = this;
     const code = document.querySelector<HTMLInputElement>('#case-code')?.value.trim() ?? '';
     const name = document.querySelector<HTMLInputElement>('#case-name')?.value.trim() ?? '';
@@ -380,6 +441,20 @@ class App {
       showError('案件名を入力してください。');
       return;
     }
+    // 同じコードで別の図面（または別の案件）が保存済みなら、上書き前に確認する（DLG-02）
+    const existing = overwriteConfirmed ? null : loadLocalCase(code);
+    if (existing) {
+      const sameDrawing = (existing.drawing?.meta.sha256 ?? '') === (state.drawingSource?.sha256 ?? '');
+      if (!sameDrawing || code !== state.caseMeta.code) {
+        this.openConfirm({
+          title: '保存済みの案件を上書き',
+          body: `案件コード「${code}」（${existing.meta.name}）はすでに保存されています。上書きすると元の内容には戻せません。`,
+          confirmLabel: '上書きする',
+          onConfirm: () => void this.handleSave(true),
+        });
+        return;
+      }
+    }
     state.caseMeta = { code, name, description, updatedAt: new Date().toISOString() };
     const doc = buildDocument(state);
     const local = saveLocalCase(doc);
@@ -394,12 +469,22 @@ class App {
         meta: { name, description },
         drawing: doc.drawing,
         schedule: doc.schedule,
-        assignments: doc.assignments,
+        // API の上限（注記1件300文字）に合わせる。表示用の注記なので先頭だけで足りる
+        assignments: doc.assignments.map((item) => ({
+          ...item,
+          notes: item.notes.map((note) => note.slice(0, 300)),
+        })),
         elevations: doc.elevations,
       });
-      serverNote = result.ok
-        ? `（サーバ revision ${result.revision}）`
-        : '（サーバ保存は失敗。ブラウザには保存済み）';
+      if (!result.ok) {
+        document.querySelector<HTMLDialogElement>('#save-dialog')?.close();
+        this.toast(
+          'warn',
+          `「${name}」をブラウザに保存しました。サーバ保存は失敗しました（ERR-111: ${result.error}）`,
+        );
+        return;
+      }
+      serverNote = `（サーバ revision ${result.revision}）`;
     }
     document.querySelector<HTMLDialogElement>('#save-dialog')?.close();
     this.toast('ok', `「${name}」を保存しました${serverNote}`);

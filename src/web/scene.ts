@@ -218,7 +218,11 @@ export class StudioScene {
         break;
       case 'iso':
       default:
-        this.camera.position.set(center.x + distance * 0.72, targetY + distance * 0.58, center.z + distance * 0.78);
+        this.camera.position.set(
+          center.x + distance * 0.72,
+          targetY + distance * 0.58,
+          center.z + distance * 0.78,
+        );
         break;
     }
     this.camera.near = Math.max(0.05, span / 500);

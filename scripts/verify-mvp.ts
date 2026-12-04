@@ -47,14 +47,24 @@ function check(name: string, ok: boolean, detail: string): void {
 
 const dxfBytes = readFileSync(DXF_PATH);
 const drawing = parseDxf(
-  decodeDxfBuffer(dxfBytes.buffer.slice(dxfBytes.byteOffset, dxfBytes.byteOffset + dxfBytes.byteLength) as ArrayBuffer),
+  decodeDxfBuffer(
+    dxfBytes.buffer.slice(dxfBytes.byteOffset, dxfBytes.byteOffset + dxfBytes.byteLength) as ArrayBuffer,
+  ),
   'seawall_plan.dxf',
 );
 const schedule = parseScheduleCsv(readFileSync(CSV_PATH, 'utf8'), 'schedule.csv');
 
 check('DXF: units=m', drawing.units === 6 && drawing.unitName === 'm', `units=${drawing.units}`);
-check('DXF: 20 layers / 66 entities', drawing.layers.length === 20 && drawing.entities.length === 66, `${drawing.layers.length}/${drawing.entities.length}`);
-check('CSV: 10 rows / 0 bad', schedule.rows.length === 10 && schedule.badRows.length === 0, `${schedule.rows.length}/${schedule.badRows.length}`);
+check(
+  'DXF: 20 layers / 66 entities',
+  drawing.layers.length === 20 && drawing.entities.length === 66,
+  `${drawing.layers.length}/${drawing.entities.length}`,
+);
+check(
+  'CSV: 10 rows / 0 bad',
+  schedule.rows.length === 10 && schedule.badRows.length === 0,
+  `${schedule.rows.length}/${schedule.badRows.length}`,
+);
 
 const assignments = bulkConfirm(estimateAssignments(drawing, SEED_DICTIONARY), 0.5);
 const byLayer = new Map(assignments.map((assignment) => [assignment.layer, assignment]));
@@ -69,7 +79,11 @@ const expected: [string, string][] = [
   ['係船柱', '070'],
 ];
 for (const [layer, code] of expected) {
-  check(`estimate: ${layer} → ${code}`, byLayer.get(layer)?.workTypeCode === code, `${byLayer.get(layer)?.workTypeCode ?? 'null'} / ${byLayer.get(layer)?.confidence ?? 0}`);
+  check(
+    `estimate: ${layer} → ${code}`,
+    byLayer.get(layer)?.workTypeCode === code,
+    `${byLayer.get(layer)?.workTypeCode ?? 'null'} / ${byLayer.get(layer)?.confidence ?? 0}`,
+  );
 }
 const excluded = ['DIM', '4D_法線', 'TEXT', 'SEC-CAISSON', 'SEC-床掘'];
 check(
@@ -77,8 +91,14 @@ check(
   excluded.every((layer) => byLayer.get(layer)?.excluded === true),
   excluded.map((layer) => `${layer}=${byLayer.get(layer)?.excluded ?? false}`).join(', '),
 );
-const confirmed = assignments.filter((assignment) => assignment.confirmed && assignment.workTypeCode && !assignment.excluded);
-check('confirm: >= 7 work types', new Set(confirmed.map((assignment) => assignment.workTypeCode)).size >= 7, `${confirmed.length} layers`);
+const confirmed = assignments.filter(
+  (assignment) => assignment.confirmed && assignment.workTypeCode && !assignment.excluded,
+);
+check(
+  'confirm: >= 7 work types',
+  new Set(confirmed.map((assignment) => assignment.workTypeCode)).size >= 7,
+  `${confirmed.length} layers`,
+);
 
 const notes = extractElevationNotes(drawing);
 check('elevation: 10 notes', notes.length === 10, `${notes.length}`);
@@ -100,7 +120,8 @@ check('elevation: valid', elevationErrors.length === 0, elevationErrors.join(' /
 
 const built = buildParts(drawing, assignments, elevations, schedule.rows);
 const countByCode = new Map<string, number>();
-for (const part of built.parts) countByCode.set(part.workTypeCode, (countByCode.get(part.workTypeCode) ?? 0) + 1);
+for (const part of built.parts)
+  countByCode.set(part.workTypeCode, (countByCode.get(part.workTypeCode) ?? 0) + 1);
 check('parts: 29 total', built.parts.length === 29, `${built.parts.length}`);
 check(
   'parts: 040=5 / 050=5 / 070=15',
@@ -112,18 +133,38 @@ check(
   built.warnings.some((warning) => warning.reason.includes('自動で閉じました')),
   built.warnings.map((warning) => `${warning.layer}:${warning.reason}`).join(' | '),
 );
-check('parts: all work types matched to schedule', built.unmatchedWorkTypes.length === 0, built.unmatchedWorkTypes.join(', ') || 'none');
+check(
+  'parts: all work types matched to schedule',
+  built.unmatchedWorkTypes.length === 0,
+  built.unmatchedWorkTypes.join(', ') || 'none',
+);
 
-const caissonRow = matchScheduleRow('040', WORK_TYPES.find((workType) => workType.code === '040')?.name ?? '', schedule.rows);
+const caissonRow = matchScheduleRow(
+  '040',
+  WORK_TYPES.find((workType) => workType.code === '040')?.name ?? '',
+  schedule.rows,
+);
 const caissonMid = caissonRow ? caissonRow.start + (caissonRow.end - caissonRow.start) / 2 : 0;
 const timeline = makeTimeline(schedule.rows);
-check('timeline: 2027/04/01–2028/03/24', formatDateJst(timeline.start) === '2027/04/01' && formatDateJst(timeline.end - 86_400_000) === '2028/03/24', `${formatDateJst(timeline.start)}–${formatDateJst(timeline.end - 86_400_000)}`);
+check(
+  'timeline: 2027/04/01–2028/03/24',
+  formatDateJst(timeline.start) === '2027/04/01' && formatDateJst(timeline.end - 86_400_000) === '2028/03/24',
+  `${formatDateJst(timeline.start)}–${formatDateJst(timeline.end - 86_400_000)}`,
+);
 
 const atStart = computePartProgress(built.parts, schedule.rows, timeline.start);
-check('4D: all hidden at start', atStart.every((state) => !state.visible), `${atStart.filter((state) => state.visible).length} visible`);
+check(
+  '4D: all hidden at start',
+  atStart.every((state) => !state.visible),
+  `${atStart.filter((state) => state.visible).length} visible`,
+);
 
 const atEnd = computePartProgress(built.parts, schedule.rows, timeline.end);
-check('4D: all visible at end', atEnd.every((state) => state.visible), `${atEnd.filter((state) => state.visible).length}/${atEnd.length} visible`);
+check(
+  '4D: all visible at end',
+  atEnd.every((state) => state.visible),
+  `${atEnd.filter((state) => state.visible).length}/${atEnd.length} visible`,
+);
 
 const caissonStates = computePartProgress(
   built.parts.filter((part) => part.workTypeCode === '040'),
@@ -136,7 +177,11 @@ check(
   `${caissonStates.filter((state) => state.visible).length}/5 visible`,
 );
 
-const moundRow = matchScheduleRow('030', WORK_TYPES.find((workType) => workType.code === '030')?.name ?? '', schedule.rows);
+const moundRow = matchScheduleRow(
+  '030',
+  WORK_TYPES.find((workType) => workType.code === '030')?.name ?? '',
+  schedule.rows,
+);
 const moundMid = moundRow ? moundRow.start + (moundRow.end - moundRow.start) / 2 : 0;
 const extendState = computePartProgress(
   built.parts.filter((part) => part.workTypeCode === '030'),
@@ -145,16 +190,24 @@ const extendState = computePartProgress(
 )[0];
 check(
   '4D: mound extend-mode clip moves',
-  extendState?.visible === true && typeof extendState.clipX === 'number' && extendState.clipX > 0 && extendState.clipX < 100,
+  extendState?.visible === true &&
+    typeof extendState.clipX === 'number' &&
+    extendState.clipX > 0 &&
+    extendState.clipX < 100,
   `clipX=${extendState?.clipX ?? 'n/a'}`,
 );
 
 const stackState = computePartProgress(
   built.parts.filter((part) => part.workTypeCode === '050'),
   schedule.rows,
-  matchScheduleRow('050', WORK_TYPES.find((workType) => workType.code === '050')?.name ?? '', schedule.rows)?.start ?? 0,
+  matchScheduleRow('050', WORK_TYPES.find((workType) => workType.code === '050')?.name ?? '', schedule.rows)
+    ?.start ?? 0,
 )[0];
-check('4D: upper stack starts at bottom', stackState !== undefined && (stackState.scaleY ?? 1) <= 0.01, `scaleY=${stackState?.scaleY ?? 'n/a'}`);
+check(
+  '4D: upper stack starts at bottom',
+  stackState !== undefined && (stackState.scaleY ?? 1) <= 0.01,
+  `scaleY=${stackState?.scaleY ?? 'n/a'}`,
+);
 
 // --- F2: API への保存 → 再取得 ---
 interface ApiResult {
@@ -166,7 +219,10 @@ try {
   const health = await fetch(`${API_BASE}/healthz`, { signal: AbortSignal.timeout(5000) });
   if (!health.ok) throw new Error(`healthz ${health.status}`);
   const payload = {
-    meta: { name: '中核検証用案件（架空）', description: 'scripts/verify-mvp.ts が生成。実データは含まない。' },
+    meta: {
+      name: '中核検証用案件（架空）',
+      description: 'scripts/verify-mvp.ts が生成。実データは含まない。',
+    },
     drawing: {
       meta: {
         filename: 'seawall_plan.dxf',
@@ -218,9 +274,7 @@ try {
   check('F2: API save → reload matches', false, apiResult.detail);
 }
 
-const coreOk = checks
-  .filter((entry) => !entry.name.startsWith('F2:'))
-  .every((entry) => entry.ok);
+const coreOk = checks.filter((entry) => !entry.name.startsWith('F2:')).every((entry) => entry.ok);
 const allOk = coreOk && apiResult.status === 'ok';
 const evidence = {
   generatedAt: new Date().toISOString(),
@@ -240,5 +294,7 @@ const evidence = {
 mkdirSync(EVIDENCE_DIR, { recursive: true });
 writeFileSync(`${EVIDENCE_DIR}/core-verification.json`, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
 console.info(`\nEVIDENCE: docs/evidence/core-verification.json`);
-console.info(`RESULT: ${allOk ? 'PASS' : 'FAIL'} (${checks.filter((entry) => entry.ok).length}/${checks.length})`);
+console.info(
+  `RESULT: ${allOk ? 'PASS' : 'FAIL'} (${checks.filter((entry) => entry.ok).length}/${checks.length})`,
+);
 if (!allOk) process.exitCode = 1;

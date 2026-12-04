@@ -28,14 +28,13 @@ export function matchScheduleRow(
   return rows.find((row) => {
     const rowName = normalizeForMatch(row.name);
     if (!rowName) return false;
-    return rowName === full || rowName.includes(base) || base.includes(baseWorkName(rowName));
+    if (rowName === full || rowName.includes(base)) return true;
+    // 行名が「（追加）調査」のように括弧で始まると基本名が空になり、何にでも一致してしまう
+    const rowBase = baseWorkName(rowName);
+    return rowBase !== '' && base.includes(rowBase);
   });
 }
 
-export function isMatched(
-  workTypeCode: string,
-  workTypeName: string,
-  rows: readonly ScheduleRow[],
-): boolean {
+export function isMatched(workTypeCode: string, workTypeName: string, rows: readonly ScheduleRow[]): boolean {
   return matchScheduleRow(workTypeCode, workTypeName, rows) !== undefined;
 }

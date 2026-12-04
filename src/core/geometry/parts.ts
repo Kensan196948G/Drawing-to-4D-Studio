@@ -69,12 +69,25 @@ export function buildParts(
       }
       // 終点と始点がわずかに離れているだけなら自動で閉じ、警告として残す（人の確認対象）。
       const gap = contourGap(polyline.points);
-      if (polyline.points.length >= 3 && gap !== null && gap <= Math.max(0.5, contourPerimeter(polyline.points) * 0.01)) {
+      if (
+        polyline.points.length >= 3 &&
+        gap !== null &&
+        gap <= Math.max(0.5, contourPerimeter(polyline.points) * 0.01)
+      ) {
         contours.push({ points: tessellatePolyline(polyline), origin: 'auto-closed' });
         warnings.push({
           layer: assignment.layer,
           reason: '閉じていない輪郭を自動で閉じました',
           detail: `終点と始点の差 ${gap.toFixed(2)} m。確認してください。`,
+        });
+      } else {
+        warnings.push({
+          layer: assignment.layer,
+          reason: '閉じられない輪郭を除外しました',
+          detail:
+            gap === null
+              ? '頂点が足りないため3D化できません。'
+              : `終点と始点の差 ${gap.toFixed(2)} m（自動補正の上限を超過）。ポリラインを閉じてください。`,
         });
       }
     }

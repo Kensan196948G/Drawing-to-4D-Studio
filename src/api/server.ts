@@ -32,7 +32,7 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
   app.addHook('onRequest', async (request, reply) => {
     if (!options.appToken) return;
     if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return;
-    if (!request.url.startsWith('/api/')) return;
+    // 書き込み系はパスに関係なく検査する（`/%61pi/...` のようなエンコード済みパスで検査を外れないように）
     const provided = request.headers['x-app-token'];
     if (provided !== options.appToken) {
       await reply.code(401).send({
@@ -72,8 +72,16 @@ export async function buildServer(options: BuildServerOptions): Promise<FastifyI
         .code(413)
         .send({ error: { code: 'ERR-413', message: '送信データが大きすぎます。図面を分割してください。' } });
     }
+    if (statusCode >= 400 && statusCode < 500) {
+      // 不正なJSONなど Fastify が検出した利用者側の誤りは 500 にしない
+      return reply
+        .code(statusCode)
+        .send({ error: { code: 'ERR-422', message: '送信データの形式が正しくありません。' } });
+    }
     request.log.error(error);
-    return reply.code(500).send({ error: { code: 'ERR-500', message: 'サーバ内部でエラーが発生しました。' } });
+    return reply
+      .code(500)
+      .send({ error: { code: 'ERR-500', message: 'サーバ内部でエラーが発生しました。' } });
   });
 
   app.get('/healthz', async (_request, reply) => {

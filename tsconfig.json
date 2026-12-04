@@ -1,11 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -19,22 +15,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@core/*": [
-        "./src/core/*"
-      ],
-      "@shared/*": [
-        "./src/shared/*"
-      ]
+      "@core/*": ["./src/core/*"],
+      "@shared/*": ["./src/shared/*"]
     },
-    "types": [
-      "vite/client",
-      "node"
-    ]
+    "types": ["vite/client", "node"]
   },
-  "include": [
-    "src/web/**/*.ts",
-    "src/core/**/*.ts",
-    "src/shared/**/*.ts",
-    "tests/unit/**/*.ts"
-  ]
+  "include": ["src/web/**/*.ts", "src/core/**/*.ts", "src/shared/**/*.ts", "tests/unit/**/*.ts"]
 }

@@ -47,6 +47,21 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** 工程表CSVを解析する。列名が無い場合は 4 列（コード・名称・開始・終了）とみなす。 */
+/**
+ * 工程表CSVのバイト列を文字列へデコードする。
+ * UTF-8（BOM有無）として厳密に読み、不正なバイト列なら Shift_JIS（CP932）として読み直す。
+ */
+export function decodeScheduleBuffer(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder('shift_jis').decode(bytes);
+  }
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 export function parseScheduleCsv(text: string, sourceName = 'schedule.csv'): ParsedSchedule {
   const rows = parseCsv(text);
   if (rows.length === 0) {

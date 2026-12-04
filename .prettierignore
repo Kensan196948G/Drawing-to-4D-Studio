@@ -4,3 +4,9 @@ pnpm-lock.yaml
 reference/
 playwright-report/
 test-results/
+docs/design/
+docs/manual/
+docs/training/
+# 手書きで密に整形したスタイルとHTMLシェル（整形すると差分だけが膨らむため対象外）
+src/web/styles/app.css
+src/web/index.html

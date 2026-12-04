@@ -54,7 +54,9 @@ export function estimateAssignments(
     const excluded = isExcludedLayer(profile.layer);
     // レイヤ 0 は CAD の既定レイヤで、内外に多数の注記を含むため注記推定の対象にしない。
     const nearby = profile.layer.trim() === '0' ? [] : nearbyTexts(profile.entities, allTexts);
-    const notes = [...new Set([...profile.texts, ...nearby].map((text) => text.trim()).filter(Boolean))].slice(0, 5);
+    const notes = [
+      ...new Set([...profile.texts, ...nearby].map((text) => text.trim()).filter(Boolean)),
+    ].slice(0, 5);
     const candidates: Candidate[] = [];
 
     if (!excluded) {
@@ -89,11 +91,7 @@ function matchEmbeddedCode(layer: string): Candidate | null {
   return { workTypeCode: code, confidence: 0.98, reason: 'レイヤ名の工種コード' };
 }
 
-function matchDictionary(
-  layer: string,
-  notes: string[],
-  dictionary: readonly DictionaryTerm[],
-): Candidate[] {
+function matchDictionary(layer: string, notes: string[], dictionary: readonly DictionaryTerm[]): Candidate[] {
   const normalizedLayer = normalizeForMatch(layer);
   const normalizedNotes = notes.map(normalizeForMatch);
   const found: Candidate[] = [];
@@ -104,13 +102,25 @@ function matchDictionary(
     if (!pattern) continue;
 
     if (term.matchType === 'exact' && normalizedLayer === pattern) {
-      found.push({ workTypeCode: term.workTypeCode, confidence: term.confidence, reason: `レイヤ名が「${term.pattern}」` });
+      found.push({
+        workTypeCode: term.workTypeCode,
+        confidence: term.confidence,
+        reason: `レイヤ名が「${term.pattern}」`,
+      });
     } else if (term.matchType === 'contains' && normalizedLayer.includes(pattern)) {
-      found.push({ workTypeCode: term.workTypeCode, confidence: term.confidence, reason: `レイヤ名に「${term.pattern}」` });
+      found.push({
+        workTypeCode: term.workTypeCode,
+        confidence: term.confidence,
+        reason: `レイヤ名に「${term.pattern}」`,
+      });
     } else if (term.matchType === 'regex') {
       try {
         if (new RegExp(term.pattern, 'i').test(layer)) {
-          found.push({ workTypeCode: term.workTypeCode, confidence: term.confidence, reason: `レイヤ名が/${term.pattern}/に一致` });
+          found.push({
+            workTypeCode: term.workTypeCode,
+            confidence: term.confidence,
+            reason: `レイヤ名が/${term.pattern}/に一致`,
+          });
         }
       } catch {
         /* 不正な正規表現は無視 */
@@ -134,7 +144,9 @@ function matchDictionary(
 function matchRepeatedShapes(profile: LayerProfile, existing: Candidate[]): Candidate | null {
   if (existing.length > 0) return null;
   if (!workTypeByCode('040')) return null;
-  const polygons = profile.entities.filter((entity): entity is PolylineEntity => entity.type === 'polyline' && entity.closed);
+  const polygons = profile.entities.filter(
+    (entity): entity is PolylineEntity => entity.type === 'polyline' && entity.closed,
+  );
   if (polygons.length < 3) return null;
   const areas = polygons.map((polygon) => Math.abs(signedArea(polygon.points))).filter((area) => area > 0.01);
   if (areas.length < 3) return null;
@@ -161,15 +173,11 @@ function dedupeCandidates(candidates: Candidate[]): Candidate[] {
   );
 }
 
-
 /**
  * レイヤの図形に含まれる文字注記を集める。
  * 例: 閉じた輪郭の中に「裏込石」と書かれていれば、そのレイヤの注記候補にする。
  */
-function nearbyTexts(
-  layerEntities: readonly DxfEntity[],
-  allTexts: readonly DxfEntity[],
-): string[] {
+function nearbyTexts(layerEntities: readonly DxfEntity[], allTexts: readonly DxfEntity[]): string[] {
   const polygons = layerEntities.filter(
     (entity): entity is PolylineEntity => entity.type === 'polyline' && entity.closed,
   );

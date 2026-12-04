@@ -54,7 +54,8 @@ export function decodeDxfBuffer(buffer: ArrayBuffer): string {
   const declared =
     /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*([^\r\n]+)/i.exec(head)?.[1]?.trim().toUpperCase() ?? '';
   let encoding = 'utf-8';
-  if (declared.includes('932') || declared.includes('SJIS') || declared.includes('SHIFT')) encoding = 'shift_jis';
+  if (declared.includes('932') || declared.includes('SJIS') || declared.includes('SHIFT'))
+    encoding = 'shift_jis';
   else if (declared.includes('936') || declared.includes('GBK')) encoding = 'gbk';
   else if (declared.includes('949') || declared.includes('KSC')) encoding = 'euc-kr';
   else if (declared.includes('950') || declared.includes('BIG5')) encoding = 'big5';
@@ -373,40 +374,59 @@ function materializeAll(
     const record = raw[i];
     if (!record) continue;
     if (record.type.toUpperCase() === 'POLYLINE') {
-      // 旧式 POLYLINE は直後の VERTEX 群と SEQEND を 1 本のポリラインとして扱う。
-      const layer = pairValue(record.fields, 8, '0').trim() || '0';
-      layerNames.add(layer);
-      const points: Vec2[] = [];
-      const bulges: number[] = [];
-      let j = i + 1;
-      for (; j < raw.length; j += 1) {
-        const nested = raw[j];
-        if (!nested) break;
-        const nestedType = nested.type.toUpperCase();
-        if (nestedType === 'VERTEX') {
-          points.push(pointFrom(nested.fields, 10, 20));
-          bulges.push(pairNumber(nested.fields, 42, 0));
-        } else if (nestedType === 'SEQEND') {
-          break;
-        } else {
-          break;
-        }
-      }
-      if (points.length >= 2) {
-        out.push({
-          type: 'polyline',
-          layer,
-          points,
-          closed: (Math.trunc(pairNumber(record.fields, 70, 0)) & 1) !== 0,
-          bulges: bulges.slice(0, points.length),
-        });
-      }
-      i = j;
+      const legacy = collectLegacyPolyline(raw, i, layerNames);
+      if (legacy.entity) out.push(legacy.entity);
+      i = legacy.next;
       continue;
     }
     out.push(...materializeRecord(record, blocks, layerNames, warnings, 0, new Set()));
   }
   return out;
+}
+
+/**
+ * 旧式 POLYLINE（R12）は直後の VERTEX 群と SEQEND を 1 本のポリラインとして扱う。
+ * ENTITIES 直下とブロック定義内の両方で使う。戻り値の next は最後に消費したレコードの添字。
+ */
+function collectLegacyPolyline(
+  raw: readonly RawEntity[],
+  start: number,
+  layerNames: Set<string>,
+): { entity: PolylineEntity | null; next: number } {
+  const record = raw[start];
+  const layer = (record ? pairValue(record.fields, 8, '0').trim() : '') || '0';
+  layerNames.add(layer);
+  const points: Vec2[] = [];
+  const bulges: number[] = [];
+  let j = start + 1;
+  for (; j < raw.length; j += 1) {
+    const nested = raw[j];
+    if (!nested) break;
+    const nestedType = nested.type.toUpperCase();
+    if (nestedType === 'VERTEX') {
+      points.push(pointFrom(nested.fields, 10, 20));
+      bulges.push(pairNumber(nested.fields, 42, 0));
+    } else {
+      // SEQEND は消費し、それ以外（SEQEND 欠落）は次のレコードとして扱わせる
+      if (nestedType !== 'SEQEND') j -= 1;
+      break;
+    }
+  }
+  if (!record || points.length < 2) {
+    // VERTEX を持たない POLYLINE は、自身の 10/20 を読む従来の経路へ
+    const fallback = record ? parsePolylineFromRecord(record, layer) : null;
+    return { entity: points.length === 0 ? fallback : null, next: Math.min(j, raw.length - 1) };
+  }
+  return {
+    entity: {
+      type: 'polyline',
+      layer,
+      points,
+      closed: (Math.trunc(pairNumber(record.fields, 70, 0)) & 1) !== 0,
+      bulges: bulges.slice(0, points.length),
+    },
+    next: Math.min(j, raw.length - 1),
+  };
 }
 
 function materializeRecord(
@@ -512,7 +532,15 @@ function materializeRecord(
       const nextStack = new Set(stack);
       nextStack.add(name);
       const blockEntities: DxfEntity[] = [];
-      for (const nested of block.raw) {
+      for (let index = 0; index < block.raw.length; index += 1) {
+        const nested = block.raw[index];
+        if (!nested) continue;
+        if (nested.type.toUpperCase() === 'POLYLINE') {
+          const legacy = collectLegacyPolyline(block.raw, index, layerNames);
+          if (legacy.entity) blockEntities.push(legacy.entity);
+          index = legacy.next;
+          continue;
+        }
         blockEntities.push(...materializeRecord(nested, blocks, layerNames, warnings, depth + 1, nextStack));
       }
       const transform: Transform = {
@@ -546,26 +574,29 @@ function parseLwPolyline(fields: Pair[], layer: string): PolylineEntity {
   const points: Vec2[] = [];
   const bulges: number[] = [];
   const flags = Math.trunc(pairNumber(fields, 70, 0));
+  // code 42 は「その頂点から次の頂点への区間」の bulge。頂点の確定時に一緒に積む。
   let current: Vec2 | null = null;
+  let currentBulge = 0;
   for (const field of fields) {
     if (field.code === 10) {
       if (current) {
         points.push(current);
-        bulges.push(0);
+        bulges.push(currentBulge);
       }
       const x = Number.parseFloat(field.value);
       current = { x: Number.isFinite(x) ? x : 0, y: 0 };
+      currentBulge = 0;
     } else if (field.code === 20 && current) {
       const y = Number.parseFloat(field.value);
       current.y = Number.isFinite(y) ? y : 0;
-    } else if (field.code === 42 && points.length >= 1) {
+    } else if (field.code === 42 && current) {
       const bulge = Number.parseFloat(field.value);
-      bulges[bulges.length - 1] = Number.isFinite(bulge) ? bulge : 0;
+      currentBulge = Number.isFinite(bulge) ? bulge : 0;
     }
   }
   if (current) {
     points.push(current);
-    bulges.push(0);
+    bulges.push(currentBulge);
   }
   return {
     type: 'polyline',
@@ -588,7 +619,7 @@ function parsePolylineFromRecord(record: RawEntity, layer: string): PolylineEnti
         points.push(current);
         bulges.push(0);
       }
-      current = { x: pairNumber(record.fields, 10, 0), y: 0 };
+      current = { x: Number.parseFloat(field.value) || 0, y: 0 };
     } else if (field.code === 20 && current) {
       current.y = Number.parseFloat(field.value) || 0;
     } else if (field.code === 42) {
@@ -617,7 +648,12 @@ interface Transform {
   rotation: number;
 }
 
-function applyTransform(entity: DxfEntity, base: Vec2, transform: Transform, layerOverride: string): DxfEntity {
+function applyTransform(
+  entity: DxfEntity,
+  base: Vec2,
+  transform: Transform,
+  layerOverride: string,
+): DxfEntity {
   const mapPoint = (point: Vec2): Vec2 => {
     const x = (point.x - base.x) * transform.sx;
     const y = (point.y - base.y) * transform.sy;

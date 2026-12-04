@@ -7,7 +7,7 @@
 | 項目        | 実測値                                                                                                                   | 根拠                                               |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | cwd         | `/home/kensan/Projects/Business-Project/Drawing-to-4D Studio`                                                            | `pwd`                                              |
-| ホスト      | `kensan1969` / Ubuntu 24.04 (kernel 7.0.0-43)                                                                            | `hostname` / `uname -a`                            |
+| ホスト      | Ubuntu 24.04 (kernel 7.0.0-43)                                                                                           | `hostname` / `uname -a`                            |
 | ユーザー    | `kensan`                                                                                                                 | `whoami`                                           |
 | DSH         | 0.2.1-rc.4                                                                                                               | `dsh --version`                                    |
 | モデル      | `deepseek-flash`（セッション選択中）                                                                                     | `list_agents`                                      |

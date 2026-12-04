@@ -64,7 +64,7 @@ pnpm secret-scan
 
 ## 7. リポジトリ
 
-- GitHub: `Kensan196948G/Drawing-to-4D-Studio`（private）
+- GitHub: `Kensan196948G/Drawing-to-4D-Studio`（public。2026-12-04 確認。個人を特定できる値・秘密情報を書かない）
 - 保存場所: `/home/kensan/Projects/Business-Project/Drawing-to-4D Studio`
 - 参考資料: `reference/`（構想案、PoC、サンプル原本）
 

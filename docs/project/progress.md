@@ -114,7 +114,7 @@ Phase 1 MVP の作業項目（設計承認、WebUI実装、E2E、CI適用、Prev
 ## 5-3. 承認不要で完了した追加作業（2026-11-18 09:16–09:21）
 
 - Preview 基盤: Tunnel `drawing-to-4d`、DNS `d4d`、systemd 2 unit、専用DB `d4d_studio_preview`
-- Cloudflare Access: OTP、`kensan1969@gmail.com` / `mirai-const.co.jp`、`/healthz` のみ bypass
+- Cloudflare Access: OTP、管理者の個人アドレス / `mirai-const.co.jp`、`/healthz` のみ bypass
 - 検証: `verify-mvp.ts` 29/29、`verify-preview.mjs` 7/7、restore drill PASS、API再起動 PASS
 - 依存監査: 既知脆弱性なし、84件すべて寛容ライセンス
 - 運用スクリプト: `deploy-preview.sh`、`restore-drill.sh`

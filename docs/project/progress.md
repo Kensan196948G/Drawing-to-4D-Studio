@@ -126,7 +126,8 @@ Phase 1 MVP の作業項目（設計承認、WebUI実装、E2E、CI適用、Prev
 - ブランチ `auto/quality-gate-fixes`（基準 `531954c`）。独立レビュー2件の指摘から16件を修正（`docs/test.md` §8 の R-01〜R-16）。
 - 開発依存の脆弱性（`cross-spawn` critical/high）を lockfile 更新で解消。`pnpm format:check` の失敗を解消。
 - 検証: 型検査・Lint・整形・単体50・結合11・E2E13・Build・Secret scan・依存監査が成功。
-- 直していない事項は `docs/limitations.md` §5（K-01〜K-09）。
+- 独立レビューでの追加修正 R-17〜R-22。直していない事項は `docs/limitations.md` §5（K-01〜K-10）。
+- PR #12 Merged（`bec318e`、2026-12-04 13:21 UTC、`quality`/`e2e` 成功）。Preview を main から再配備し 7/7 PASS（`docs/deployment.md` §4-1）。
 
 ## 6. ブロッカー
 

@@ -368,7 +368,7 @@ pnpm dev   # API :8790 / Web :5179
 | :------------------ | ---: | :------ |
 | 単体（unit）        |   64 | ✅ 成功 |
 | 結合（integration） |   11 | ✅ 成功 |
-| E2E（Playwright）   |   14 | ✅ 成功 |
+| E2E（Playwright）   |   17 | ✅ 成功 |
 
 ### Preview
 

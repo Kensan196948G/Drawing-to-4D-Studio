@@ -59,6 +59,10 @@ class App {
   private lastRenderedStep: Step | null = null;
   /** 3D部材を生成した時点の入力（割当・標高・工程）。変わったら生成結果を破棄する。 */
   private partsSignature = '';
+  /** この画面で開いた、または保存した案件（コードと図面の指紋）。サーバ案件の上書き確認に使う（K-10） */
+  private ownCase: { code: string; drawing: string } | null = null;
+  /** 保存の二重送信を防ぐ */
+  private saving = false;
   private readonly ctx: AppContext;
 
   constructor() {
@@ -130,7 +134,7 @@ class App {
     });
     document.querySelector('#save-form')?.addEventListener('submit', (event) => {
       event.preventDefault();
-      void this.handleSave();
+      void this.submitSave(false);
     });
     document.querySelector('#confirm-ok')?.addEventListener('click', () => {
       const action = this.confirmAction;
@@ -422,6 +426,25 @@ class App {
     if (dialog && !dialog.open) dialog.showModal();
   }
 
+  /** 図面の指紋（ファイル名・レイヤ数・要素数）。サーバの一覧と同じ項目で比べる。 */
+  private drawingFingerprint(): string {
+    const { state } = this;
+    return `${state.drawingSource?.filename ?? ''}|${state.drawing?.layers.length ?? 0}|${state.drawing?.entities.length ?? 0}`;
+  }
+
+  private async submitSave(overwriteConfirmed: boolean): Promise<void> {
+    if (this.saving) return;
+    this.saving = true;
+    const button = document.querySelector<HTMLButtonElement>('#save-submit');
+    if (button) button.disabled = true;
+    try {
+      await this.handleSave(overwriteConfirmed);
+    } finally {
+      this.saving = false;
+      if (button) button.disabled = false;
+    }
+  }
+
   private async handleSave(overwriteConfirmed = false): Promise<void> {
     const { state } = this;
     const code = document.querySelector<HTMLInputElement>('#case-code')?.value.trim() ?? '';
@@ -455,7 +478,32 @@ class App {
           title: '保存済みの案件を上書き',
           body: `案件コード「${code}」（${existing.meta.name}）はすでに保存されています。上書きすると元の内容には戻せません。`,
           confirmLabel: '上書きする',
-          onConfirm: () => void this.handleSave(true),
+          onConfirm: () => void this.submitSave(true),
+        });
+        return;
+      }
+    }
+    // ブラウザに無くても、サーバにだけ同じコードの案件があれば上書き前に確認する（K-10）。
+    // この画面で開いた（または保存した）同じ案件・同じ図面なら通常の上書き保存として確認しない。
+    if (!existing && !overwriteConfirmed && state.api === 'online') {
+      const ownSame = this.ownCase?.code === code && this.ownCase.drawing === this.drawingFingerprint();
+      const remoteList = await this.api.listCases();
+      if (remoteList === null) {
+        this.openConfirm({
+          title: 'サーバの案件を確認できませんでした',
+          body: `サーバに接続できず、案件コード「${code}」が保存済みか確認できませんでした。サーバに同じコードの案件があれば上書きされます。続行しますか？`,
+          confirmLabel: '確認せずに保存する',
+          onConfirm: () => void this.submitSave(true),
+        });
+        return;
+      }
+      const remote = remoteList.find((item) => item.code === code);
+      if (remote && !ownSame) {
+        this.openConfirm({
+          title: 'サーバの案件を上書き',
+          body: `案件コード「${code}」（${remote.name}）はサーバに保存されています。上書きすると元の内容には戻せません。`,
+          confirmLabel: '上書きする',
+          onConfirm: () => void this.submitSave(true),
         });
         return;
       }
@@ -468,6 +516,7 @@ class App {
       return;
     }
     updateLocalCaseParts(code, state.parts.length);
+    this.ownCase = { code, drawing: this.drawingFingerprint() };
     let serverNote = '';
     if (state.api === 'online') {
       const result = await this.api.putCase(code, {
@@ -507,24 +556,33 @@ class App {
     if (!list) return;
     list.innerHTML = '<div class="loading"><span class="spinner"></span>案件を読み込んでいます…</div>';
     const local = listLocalCases();
-    const remote = this.state.api === 'online' ? await this.api.listCases() : [];
+    const fetched = this.state.api === 'online' ? await this.api.listCases() : [];
+    // サーバに接続できなかったときは「0件」と誤解しないよう明示する（K-08）
+    const remoteFailed = fetched === null;
+    const remote = fetched ?? [];
+    const notice = remoteFailed
+      ? '<div class="warn" role="status" data-testid="open-remote-failed">サーバの案件一覧を取得できませんでした。ブラウザに保存した案件だけを表示しています。</div>'
+      : '';
     const codes = [...new Set([...local.map((item) => item.code), ...remote.map((item) => item.code)])];
     if (codes.length === 0) {
-      list.innerHTML =
-        '<div class="empty"><b>保存された案件はありません</b>SCR-05の「保存」から案件を保存できます。</div>';
+      list.innerHTML = remoteFailed
+        ? `${notice}<div class="empty"><b>ブラウザに保存した案件はありません</b>サーバに接続できるようになってから、もう一度開いてください。</div>`
+        : '<div class="empty"><b>保存された案件はありません</b>SCR-05の「保存」から案件を保存できます。</div>';
       return;
     }
-    list.innerHTML = codes
-      .map((code) => {
-        const localCase = local.find((item) => item.code === code);
-        const remoteCase = remote.find((item) => item.code === code);
-        const name = localCase?.name ?? remoteCase?.name ?? code;
-        const updated = localCase?.updatedAt ?? remoteCase?.updatedAt ?? '';
-        const parts = localCase?.parts ? `${localCase.parts} 部材` : '';
-        const badge = remoteCase
-          ? '<span class="pill info">サーバ</span>'
-          : '<span class="pill mute">ブラウザ</span>';
-        return `<div class="case-item">
+    list.innerHTML =
+      notice +
+      codes
+        .map((code) => {
+          const localCase = local.find((item) => item.code === code);
+          const remoteCase = remote.find((item) => item.code === code);
+          const name = localCase?.name ?? remoteCase?.name ?? code;
+          const updated = localCase?.updatedAt ?? remoteCase?.updatedAt ?? '';
+          const parts = localCase?.parts ? `${localCase.parts} 部材` : '';
+          const badge = remoteCase
+            ? '<span class="pill info">サーバ</span>'
+            : '<span class="pill mute">ブラウザ</span>';
+          return `<div class="case-item">
           <div class="ci-main">
             <b>${escapeHtml(name)}</b>
             <small>${escapeHtml(code)} ・ ${fmtDateTime(updated)} ${parts ? `・ ${parts}` : ''} ${remoteCase ? `・ revision ${remoteCase.revision}` : ''}</small>
@@ -535,8 +593,8 @@ class App {
             ${localCase ? `<button class="btn s danger" type="button" data-delete-case="${escapeHtml(code)}">削除</button>` : ''}
           </div>
         </div>`;
-      })
-      .join('');
+        })
+        .join('');
 
     list.querySelectorAll<HTMLButtonElement>('[data-open-case]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -590,6 +648,7 @@ class App {
       return;
     }
     this.applyDocument(doc);
+    this.ownCase = { code: doc.meta.code, drawing: this.drawingFingerprint() };
     document.querySelector<HTMLDialogElement>('#open-dialog')?.close();
     const hasParts = this.ensureParts();
     this.state.step = hasParts && this.state.schedule ? 5 : 2;

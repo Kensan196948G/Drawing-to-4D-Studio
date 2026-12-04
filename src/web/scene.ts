@@ -183,6 +183,7 @@ export class StudioScene {
       tracked.material.emissive.setHex(selected ? ACCENT : 0x000000);
       tracked.material.emissiveIntensity = selected ? 0.5 : 0;
     }
+    this.publishHighlight();
   }
 
   highlight(partId: string | null): void {
@@ -191,6 +192,16 @@ export class StudioScene {
       tracked.material.emissive.setHex(selected ? ACCENT : 0x000000);
       tracked.material.emissiveIntensity = selected ? 0.55 : 0;
     }
+    this.publishHighlight();
+  }
+
+  /** 強調中の工種コードを canvas の data-highlighted に出す（表示状態の確認・テスト用。図面の内容は含まない）。 */
+  private publishHighlight(): void {
+    const codes = new Set<string>();
+    for (const tracked of this.tracked) {
+      if (tracked.material.emissiveIntensity > 0) codes.add(tracked.part.workTypeCode);
+    }
+    this.renderer.domElement.dataset.highlighted = [...codes].sort().join(',');
   }
 
   setView(preset: ViewPreset): void {

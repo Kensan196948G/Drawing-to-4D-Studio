@@ -29,7 +29,9 @@ async function goTo4d(page: Page): Promise<void> {
 }
 
 test.describe('Phase 1 flows', () => {
-  test('F1: sample → assign → elevation → 3D → 4D → save → reopen', async ({ page }) => {
+  test('F1: sample → assign → elevation → 3D → 4D → save → reopen', async ({ page }, testInfo) => {
+    // 複数ブラウザで同じテストDBを使うため、案件コードにブラウザ名を付ける
+    const caseCode = `E2E-CASE-${testInfo.project.name}`;
     await loadSampleAndOpenAssign(page);
     await confirmAll(page);
     await goTo4d(page);
@@ -55,7 +57,7 @@ test.describe('Phase 1 flows', () => {
     // Save
     await page.getByTestId('save').click();
     await expect(page.locator('#save-dialog')).toBeVisible();
-    await page.locator('#case-code').fill('E2E-CASE');
+    await page.locator('#case-code').fill(caseCode);
     await page.locator('#case-name').fill('E2E 岸壁テスト');
     await page.locator('#save-submit').click();
     await expect(page.locator('#save-dialog')).not.toBeVisible();
@@ -63,8 +65,8 @@ test.describe('Phase 1 flows', () => {
 
     // Reopen from the dialog (same session)
     await page.locator('#btn-open').click();
-    await expect(page.getByTestId('open-case-E2E-CASE')).toBeVisible();
-    await page.getByTestId('open-case-E2E-CASE').click();
+    await expect(page.getByTestId(`open-case-${caseCode}`)).toBeVisible();
+    await page.getByTestId(`open-case-${caseCode}`).click();
     await expect(page.getByTestId('screen-4d')).toBeVisible();
     await expect(page.locator('#kpi-parts')).toHaveText('29');
 
@@ -72,7 +74,7 @@ test.describe('Phase 1 flows', () => {
     await page.reload();
     await expect(page.locator('#main')).toContainText('図面の取り込み');
     await page.locator('#btn-open').click();
-    await page.getByTestId('open-case-E2E-CASE').click();
+    await page.getByTestId(`open-case-${caseCode}`).click();
     await expect(page.getByTestId('screen-4d')).toBeVisible();
     await expect(page.locator('#kpi-parts')).toHaveText('29');
     await expect(page.getByTestId('date-input')).toHaveValue('2027-04-01');

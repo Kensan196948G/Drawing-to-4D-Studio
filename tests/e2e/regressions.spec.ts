@@ -96,10 +96,13 @@ test.describe('regressions (2026-12-04)', () => {
     await expect(page.locator('select[data-testid="select-Layer3"]')).toBeVisible();
   });
 
-  test('saving a different drawing under an existing case code asks before overwriting', async ({ page }) => {
+  test('saving a different drawing under an existing case code asks before overwriting', async ({
+    page,
+  }, testInfo) => {
+    const caseCode = `E2E-OVERWRITE-${testInfo.project.name}`;
     await openAssignWithSample(page);
     await page.locator('#btn-save').click();
-    await page.locator('#case-code').fill('E2E-OVERWRITE');
+    await page.locator('#case-code').fill(caseCode);
     await page.locator('#case-name').fill('上書き確認（元）');
     await page.locator('#save-submit').click();
     await expect(page.locator('#toast')).toContainText('保存しました');
@@ -112,7 +115,7 @@ test.describe('regressions (2026-12-04)', () => {
     });
     await expect(page.getByTestId('stat-layers')).toHaveText('1');
     await page.locator('#btn-save').click();
-    await page.locator('#case-code').fill('E2E-OVERWRITE');
+    await page.locator('#case-code').fill(caseCode);
     await page.locator('#case-name').fill('上書き確認（別図面）');
     await page.locator('#save-submit').click();
 

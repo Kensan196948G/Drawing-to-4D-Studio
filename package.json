@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "pnpm run build && playwright test",
+    "test:e2e:browsers": "pnpm run build && E2E_BROWSERS=firefox,webkit xvfb-run -a playwright test --project=firefox --project=webkit --headed",
     "db:migrate": "tsx scripts/db.ts migrate",
     "db:seed": "tsx scripts/db.ts seed",
     "db:verify": "tsx scripts/db.ts verify",

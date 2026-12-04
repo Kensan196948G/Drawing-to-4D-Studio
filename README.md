@@ -351,16 +351,17 @@ pnpm dev   # API :8790 / Web :5179
 
 ### 主なコマンド
 
-| コマンド                | 内容                                 |
-| :---------------------- | :----------------------------------- |
-| `pnpm typecheck`        | 型チェック（web / api / scripts）    |
-| `pnpm lint`             | ESLint（警告0）                      |
-| `pnpm test`             | 単体テスト                           |
-| `pnpm test:integration` | 結合テスト（`d4d_studio_test`）      |
-| `pnpm test:e2e`         | Playwright E2E                       |
-| `pnpm build`            | Web + Standalone ビルド              |
-| `pnpm secret-scan`      | 秘密情報の混入チェック               |
-| `pnpm verify:preview`   | Preview の到達性・Access・CSP を実測 |
+| コマンド                 | 内容                                              |
+| :----------------------- | :------------------------------------------------ |
+| `pnpm typecheck`         | 型チェック（web / api / scripts）                 |
+| `pnpm lint`              | ESLint（警告0）                                   |
+| `pnpm test`              | 単体テスト                                        |
+| `pnpm test:integration`  | 結合テスト（`d4d_studio_test`）                   |
+| `pnpm test:e2e`          | Playwright E2E                                    |
+| `pnpm test:e2e:browsers` | Firefox・WebKit で E2E（ローカル用。Xvfb が必要） |
+| `pnpm build`             | Web + Standalone ビルド                           |
+| `pnpm secret-scan`       | 秘密情報の混入チェック                            |
+| `pnpm verify:preview`    | Preview の到達性・Access・CSP を実測              |
 
 ### テスト（2026-12-04 実測）
 

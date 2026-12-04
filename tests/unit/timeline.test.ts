@@ -3,7 +3,12 @@ import { fileURLToPath, URL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseScheduleCsv, formatDateJst } from '../../src/core/schedule/csv';
 import { matchScheduleRow } from '../../src/core/schedule/match';
-import { advanceTimeline, computePartProgress, makeTimeline, progressAt } from '../../src/core/timeline/model';
+import {
+  advanceTimeline,
+  computePartProgress,
+  makeTimeline,
+  progressAt,
+} from '../../src/core/timeline/model';
 import type { Part, ScheduleRow } from '../../src/core/types';
 
 const csvPath = fileURLToPath(new URL('../../src/web/public/samples/schedule.csv', import.meta.url));
@@ -15,7 +20,14 @@ function row(code: string): ScheduleRow {
   return found;
 }
 
-function part(id: string, code: string, ordinal: number, x0: number, x1: number, sequence: Part['sequence']): Part {
+function part(
+  id: string,
+  code: string,
+  ordinal: number,
+  x0: number,
+  x1: number,
+  sequence: Part['sequence'],
+): Part {
   return {
     id,
     layer: `L-${code}`,
@@ -69,6 +81,18 @@ describe('timeline', () => {
     expect(states.filter((state) => state.visible)).toHaveLength(3);
     expect(states[0]?.progress).toBe(1);
     expect(states[4]?.visible).toBe(false);
+  });
+
+  it('follows the sequence chosen by the user, not the master default', () => {
+    // 040 はマスタ既定が each。利用者が SCR-03 で instant / extend を選んだ場合はそれに従う。
+    const target = row('040');
+    const middle = target.start + (target.end - target.start) / 2;
+    const instant = [0, 1, 2, 3, 4].map((index) =>
+      part(`040:${index}`, '040', index, index * 20, index * 20 + 20, 'instant'),
+    );
+    expect(computePartProgress(instant, rows, middle).every((state) => state.visible)).toBe(true);
+    const extend = [part('040:0', '040', 0, 0, 100, 'extend')];
+    expect(computePartProgress(extend, rows, middle)[0]?.clipX).toBeCloseTo(50, 0);
   });
 
   it('moves the clip plane for extend sequencing', () => {

@@ -9,5 +9,11 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["scripts/**/*.ts", "tests/integration/**/*.ts", "src/api/**/*.ts", "src/core/**/*.ts", "src/shared/**/*.ts"]
+  "include": [
+    "scripts/**/*.ts",
+    "tests/integration/**/*.ts",
+    "src/api/**/*.ts",
+    "src/core/**/*.ts",
+    "src/shared/**/*.ts"
+  ]
 }

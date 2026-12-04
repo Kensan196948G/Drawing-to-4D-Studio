@@ -118,7 +118,7 @@ function rowHtml(ctx: AppContext, assignment: Assignment): string {
     <td>
       ${
         assignment.excluded
-          ? '<span class="pill mute">対象外</span>'
+          ? `<span class="pill mute">対象外</span> <button class="btn s" type="button" data-unexclude="${escapeHtml(assignment.layer)}" aria-label="${escapeHtml(assignment.layer)}を対象に戻す">戻す</button>`
           : `<select data-select="${escapeHtml(assignment.layer)}" data-testid="select-${escapeHtml(assignment.layer)}" aria-label="${escapeHtml(assignment.layer)}の工種">
                <option value="" ${assignment.workTypeCode ? '' : 'selected'}>未割当</option>
                ${selectedUnknown}
@@ -198,6 +198,17 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
             );
         });
       }
+      ctx.refresh();
+    });
+  });
+
+  root.querySelectorAll<HTMLButtonElement>('[data-unexclude]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const assignment = state.assignments.find((item) => item.layer === button.dataset.unexclude);
+      if (!assignment) return;
+      assignment.excluded = false;
+      assignment.confirmed = false;
+      assignment.source = 'none';
       ctx.refresh();
     });
   });

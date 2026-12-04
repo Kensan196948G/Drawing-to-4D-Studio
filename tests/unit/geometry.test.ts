@@ -5,7 +5,11 @@ import { decodeDxfBuffer, parseDxf } from '../../src/core/dxf/parser';
 import { parseScheduleCsv } from '../../src/core/schedule/csv';
 import { bulkConfirm, estimateAssignments } from '../../src/core/worktype/estimate';
 import { SEED_DICTIONARY } from '../../src/core/worktype/defaults';
-import { applyElevationNotes, defaultElevations, extractElevationNotes } from '../../src/core/worktype/elevation';
+import {
+  applyElevationNotes,
+  defaultElevations,
+  extractElevationNotes,
+} from '../../src/core/worktype/elevation';
 import { buildParts } from '../../src/core/geometry/parts';
 import { tessellatePolyline } from '../../src/core/geometry/polygon';
 
@@ -15,7 +19,9 @@ const csvPath = fileURLToPath(new URL('../../src/web/public/samples/schedule.csv
 function loadDrawing() {
   const buffer = readFileSync(dxfPath);
   return parseDxf(
-    decodeDxfBuffer(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer),
+    decodeDxfBuffer(
+      buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
+    ),
   );
 }
 
@@ -101,9 +107,7 @@ describe('3D parts from the sample drawing', () => {
 
   it('reports a warning for an assigned layer without closed contours', () => {
     const broken = assignments.map((assignment) =>
-      assignment.layer === 'MOUND'
-        ? { ...assignment, confirmed: true, workTypeCode: '040' }
-        : assignment,
+      assignment.layer === 'MOUND' ? { ...assignment, confirmed: true, workTypeCode: '040' } : assignment,
     );
     broken.push({
       layer: 'LINE-ONLY',

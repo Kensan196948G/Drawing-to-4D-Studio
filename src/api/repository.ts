@@ -176,7 +176,7 @@ export class StudioRepository {
       : null;
 
     const scheduleRows = await this.pool.query(
-      `SELECT code, name, start_date, end_date FROM case_schedule_rows
+      `SELECT code, name, to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(end_date, 'YYYY-MM-DD') AS end_date FROM case_schedule_rows
         WHERE case_id = $1 ORDER BY sort_order`,
       [caseId],
     );
@@ -272,9 +272,10 @@ export class StudioRepository {
     try {
       await client.query('BEGIN');
       if (usedCodes.size > 0) {
-        const known = await client.query<{ code: string }>('SELECT code FROM work_types WHERE code = ANY($1::text[])', [
-          [...usedCodes],
-        ]);
+        const known = await client.query<{ code: string }>(
+          'SELECT code FROM work_types WHERE code = ANY($1::text[])',
+          [[...usedCodes]],
+        );
         const knownCodes = new Set(known.rows.map((row) => row.code));
         const missing = [...usedCodes].filter((item) => !knownCodes.has(item));
         if (missing.length > 0) {

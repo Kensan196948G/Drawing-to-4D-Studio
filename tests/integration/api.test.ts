@@ -1,3 +1,5 @@
+// Preview と同じ Asia/Tokyo で実行し、DATE 列の読み出しで日付がずれないことを確認する
+process.env.TZ = 'Asia/Tokyo';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildServer } from '../../src/api/server';
@@ -64,9 +66,9 @@ describe('API integration', () => {
     expect((second.json() as { term: { workTypeCode: string } }).term.workTypeCode).toBe('030');
 
     const list = await app.inject({ method: 'GET', url: '/api/catalog/dictionary' });
-    const matches = (
-      list.json() as { terms: { pattern: string; matchType: string }[] }
-    ).terms.filter((term) => term.pattern === 'INTEGRATION-LAYER' && term.matchType === 'exact');
+    const matches = (list.json() as { terms: { pattern: string; matchType: string }[] }).terms.filter(
+      (term) => term.pattern === 'INTEGRATION-LAYER' && term.matchType === 'exact',
+    );
     expect(matches).toHaveLength(1);
   });
 
@@ -94,6 +96,9 @@ describe('API integration', () => {
     expect(record.drawing?.meta.entityCount).toBe(66);
     expect(record.drawing?.layers).toHaveLength(20);
     expect(record.schedule?.rows).toHaveLength(10);
+    // 2027/04/01 開始・終了日はその日を含む（翌日0時 UTC）。TZ に依存せず一致すること
+    expect(record.schedule?.rows[0]?.start).toBe(Date.UTC(2027, 3, 1));
+    expect(record.schedule?.rows.at(-1)?.end).toBe(Date.UTC(2028, 2, 25));
     expect(record.assignments).toHaveLength(20);
     expect(record.elevations).toHaveLength(10);
     const caisson = record.assignments.find((assignment) => assignment.layer === 'CAISSON');
@@ -151,6 +156,17 @@ describe('API integration', () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it('returns 400 (not 500) for a malformed JSON body', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/dictionary/learn',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"pattern":',
+    });
+    expect(response.statusCode).toBe(400);
+    expect((response.json() as { error: { code: string } }).error.code).toBe('ERR-422');
+  });
+
   it('returns 404 for an unknown case', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/cases/NO-SUCH-CASE' });
     expect(response.statusCode).toBe(404);
@@ -170,6 +186,14 @@ describe('API integration', () => {
         payload: { pattern: 'TOKEN-LAYER', matchType: 'exact', workTypeCode: '040' },
       });
       expect(unauthorized.statusCode).toBe(401);
+
+      // パーセントエンコードしたパスでも検査を外れない
+      const encoded = await tokenApp.inject({
+        method: 'POST',
+        url: '/%61pi/dictionary/learn',
+        payload: { pattern: 'TOKEN-LAYER', matchType: 'exact', workTypeCode: '040' },
+      });
+      expect(encoded.statusCode).toBe(401);
 
       const authorized = await tokenApp.inject({
         method: 'POST',

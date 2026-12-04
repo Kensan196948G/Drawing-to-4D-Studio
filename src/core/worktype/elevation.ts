@@ -3,6 +3,9 @@ import { WORK_TYPES, normalizeForMatch } from './defaults.js';
 
 const NOTE_PATTERN =
   /(マウンド天端|基礎捨石天端|天端高|床掘底|底面|法肩|法尻|天端)\s*[:：]?\s*(?:TP|T\.P\.)?\s*([+\-]?\d+(?:\.\d+)?)\s*m?/i;
+const NOTE_PATTERN_ALL = new RegExp(NOTE_PATTERN.source, 'gi');
+/** 注記として読む文字列の上限（長文の説明文を除外する）。複数行 MTEXT を考慮して余裕を持たせる。 */
+const MAX_NOTE_TEXT = 200;
 
 interface WorkTypeHint {
   pattern: RegExp;
@@ -51,27 +54,36 @@ export function extractElevationNotes(drawing: DxfDrawing): ElevationNote[] {
   for (const entity of drawing.entities) {
     if (entity.type !== 'text') continue;
     const text = entity.text.normalize('NFKC').trim();
-    if (!text || text.length > 60) continue;
-    const match = NOTE_PATTERN.exec(text);
-    if (!match) continue;
-    const label = match[1] ?? '';
-    const rawValue = Number.parseFloat((match[2] ?? '').replaceAll('+', ''));
-    if (!Number.isFinite(rawValue)) continue;
-    const kind: 'top' | 'bottom' = /底面|床掘底|法尻/.test(label) ? 'bottom' : 'top';
-    const hint = WORK_TYPE_HINTS.find((item) => item.pattern.test(text));
-    const workTypeCode = hint?.code ?? (label === '天端' || label === '天端高' ? '040' : null);
-    const id = `note-${notes.length}`;
-    if (seen.has(`${workTypeCode}-${kind}-${rawValue}`)) continue;
-    seen.add(`${workTypeCode}-${kind}-${rawValue}`);
-    notes.push({
-      id,
-      source: text,
-      label,
-      value: rawValue,
-      kind,
-      workTypeCode,
-      confidence: workTypeCode ? (hint ? 0.85 : 0.5) : 0.3,
-    });
+    if (!text || text.length > MAX_NOTE_TEXT) continue;
+    // 複数行 MTEXT は1つの文字列に複数の注記を含むため、すべて走査する。
+    // 工種のヒントは「直前の注記の後ろから、この注記まで」の範囲で探し、無ければ直前の注記のヒントを引き継ぐ
+    // （例:「上部工 底面 +1.0 天端 +3.5」の天端も上部工）。
+    let segmentStart = 0;
+    let previousHint: (typeof WORK_TYPE_HINTS)[number] | undefined;
+    for (const match of text.matchAll(NOTE_PATTERN_ALL)) {
+      const segmentEnd = (match.index ?? 0) + match[0].length;
+      const segment = text.slice(segmentStart, segmentEnd);
+      segmentStart = segmentEnd;
+      const label = match[1] ?? '';
+      const rawValue = Number.parseFloat((match[2] ?? '').replaceAll('+', ''));
+      if (!Number.isFinite(rawValue)) continue;
+      const kind: 'top' | 'bottom' = /底面|床掘底|法尻/.test(label) ? 'bottom' : 'top';
+      const hint = WORK_TYPE_HINTS.find((item) => item.pattern.test(segment)) ?? previousHint;
+      previousHint = hint;
+      const workTypeCode = hint?.code ?? (label === '天端' || label === '天端高' ? '040' : null);
+      const id = `note-${notes.length}`;
+      if (seen.has(`${workTypeCode}-${kind}-${rawValue}`)) continue;
+      seen.add(`${workTypeCode}-${kind}-${rawValue}`);
+      notes.push({
+        id,
+        source: segment.trim(),
+        label,
+        value: rawValue,
+        kind,
+        workTypeCode,
+        confidence: workTypeCode ? (hint ? 0.85 : 0.5) : 0.3,
+      });
+    }
   }
   return notes;
 }
@@ -86,10 +98,15 @@ export function applyElevationNotes(
   const applied: ElevationNote[] = [];
   const ordered = [...notes].sort((a, b) => b.confidence - a.confidence);
 
+  const taken = new Set<string>();
   for (const note of ordered) {
     if (!note.workTypeCode) continue;
     const entry = byKey.get(note.workTypeCode);
     if (!entry) continue;
+    // 同じ工種・同じ種別（天端/底面）は、最も確からしい注記だけを採用する
+    const key = `${note.workTypeCode}-${note.kind}`;
+    if (taken.has(key)) continue;
+    taken.add(key);
     if (note.kind === 'top') entry.top = note.value;
     else entry.bottom = note.value;
     entry.source = 'note';
@@ -115,7 +132,8 @@ export function validateElevations(elevations: readonly ElevationEntry[]): strin
       continue;
     }
     if (entry.top <= entry.bottom) errors.push(`${label}: 天端は底面より高い必要があります。`);
-    else if (entry.top - entry.bottom > 100) errors.push(`${label}: 高低差が 100m を超えています。入力値を確認してください。`);
+    else if (entry.top - entry.bottom > 100)
+      errors.push(`${label}: 高低差が 100m を超えています。入力値を確認してください。`);
   }
   return errors;
 }

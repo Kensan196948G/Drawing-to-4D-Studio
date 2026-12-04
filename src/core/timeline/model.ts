@@ -1,10 +1,4 @@
-import type {
-  Part,
-  PartProgress,
-  ScheduleRow,
-  TimelineRange,
-  WorkType,
-} from '../types.js';
+import type { Part, PartProgress, ScheduleRow, TimelineRange } from '../types.js';
 import { matchScheduleRow } from '../schedule/match.js';
 import { scheduleRange } from '../schedule/csv.js';
 import { workTypeByCode } from '../worktype/defaults.js';
@@ -75,7 +69,7 @@ export function computePartProgress(
       continue;
     }
     const progress = progressAt(row, date);
-    const state = sequenceState(part, workType, progress, groups.get(part.workTypeCode) ?? [part]);
+    const state = sequenceState(part, progress, groups.get(part.workTypeCode) ?? [part]);
     result.push({ partId: part.id, ...state });
   }
   return result;
@@ -83,18 +77,21 @@ export function computePartProgress(
 
 function sequenceState(
   part: Part,
-  workType: WorkType,
   progress: number,
   group: readonly Part[],
 ): { visible: boolean; progress: number; clipX?: number; scaleY?: number } {
-  switch (workType.sequence) {
+  // 利用者が SCR-03 で選んだ進行方向（part.sequence）に従う。工種マスタの既定値ではない。
+  switch (part.sequence) {
     case 'extend': {
       const bounds = polygonBounds(part.points);
       const clipX = bounds.minX + (bounds.maxX - bounds.minX) * progress;
       return { visible: progress > 0, progress, clipX };
     }
     case 'each': {
-      const index = Math.max(0, group.findIndex((item) => item.id === part.id));
+      const index = Math.max(
+        0,
+        group.findIndex((item) => item.id === part.id),
+      );
       const count = Math.max(1, group.length);
       const local = clamp(progress * count - index, 0, 1);
       return { visible: local > 0, progress: local };

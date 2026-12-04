@@ -1,9 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "ES2022"
-    ],
+    "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -16,20 +14,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@core/*": [
-        "./src/core/*"
-      ],
-      "@shared/*": [
-        "./src/shared/*"
-      ]
+      "@core/*": ["./src/core/*"],
+      "@shared/*": ["./src/shared/*"]
     },
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
-  "include": [
-    "src/api/**/*.ts",
-    "src/core/**/*.ts",
-    "src/shared/**/*.ts"
-  ]
+  "include": ["src/api/**/*.ts", "src/core/**/*.ts", "src/shared/**/*.ts"]
 }

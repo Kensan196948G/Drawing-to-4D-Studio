@@ -92,10 +92,13 @@ export class ApiClient {
     payload: CasePayload,
   ): Promise<{ ok: true; revision: number } | { ok: false; error: string }> {
     try {
-      const body = await requestJson<{ case: { revision: number } }>(`/api/cases/${encodeURIComponent(code)}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload),
-      });
+      const body = await requestJson<{ case: { revision: number } }>(
+        `/api/cases/${encodeURIComponent(code)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        },
+      );
       return { ok: true, revision: body.case.revision };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };

@@ -24,8 +24,23 @@ const ALLOWED_SNIPPETS = [
 ];
 
 const SKIP_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.pdf', '.zip', '.gz', '.tgz',
-  '.woff', '.woff2', '.ttf', '.otf', '.mp4', '.webm', '.dxf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.ico',
+  '.pdf',
+  '.zip',
+  '.gz',
+  '.tgz',
+  '.woff',
+  '.woff2',
+  '.ttf',
+  '.otf',
+  '.mp4',
+  '.webm',
+  '.dxf',
 ]);
 
 const PATTERNS = [
@@ -36,7 +51,10 @@ const PATTERNS = [
   { name: 'slack-token', regex: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/ },
   { name: 'stripe-key', regex: /\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b/ },
   { name: 'google-api-key', regex: /\bAIza[0-9A-Za-z_-]{30,}\b/ },
-  { name: 'credential-in-url', regex: /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^/\s:]+:[^@\s]+@/ },
+  {
+    name: 'credential-in-url',
+    regex: /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^/\s:]+:[^@\s]+@/,
+  },
   {
     name: 'secret-assignment',
     regex: /(?:api[_-]?key|secret|token|password|passwd|credential)\s*[:=]\s*['"`]([^'"`\s]{12,})['"`]/i,

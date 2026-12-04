@@ -6,7 +6,11 @@ import { decodeDxfBuffer, parseDxf } from '../src/core/dxf/parser.js';
 import { parseScheduleCsv } from '../src/core/schedule/csv.js';
 import { bulkConfirm, estimateAssignments } from '../src/core/worktype/estimate.js';
 import { SEED_DICTIONARY, WORK_TYPES } from '../src/core/worktype/defaults.js';
-import { applyElevationNotes, defaultElevations, extractElevationNotes } from '../src/core/worktype/elevation.js';
+import {
+  applyElevationNotes,
+  defaultElevations,
+  extractElevationNotes,
+} from '../src/core/worktype/elevation.js';
 
 const SAMPLE_DXF = fileURLToPath(new URL('../src/web/public/samples/seawall_plan.dxf', import.meta.url));
 const SAMPLE_CSV = fileURLToPath(new URL('../src/web/public/samples/schedule.csv', import.meta.url));
@@ -161,15 +165,7 @@ export async function seedSampleCase(client: pg.PoolClient): Promise<SampleSeedR
          source = EXCLUDED.source,
          sequence = EXCLUDED.sequence,
          enabled = EXCLUDED.enabled`,
-      [
-        caseId,
-        entry.workTypeCode,
-        entry.top,
-        entry.bottom,
-        entry.source,
-        entry.sequence,
-        entry.enabled,
-      ],
+      [caseId, entry.workTypeCode, entry.top, entry.bottom, entry.source, entry.sequence, entry.enabled],
     );
   }
 

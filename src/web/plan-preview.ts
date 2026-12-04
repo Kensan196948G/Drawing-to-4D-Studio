@@ -46,9 +46,7 @@ export function planPreviewSvg(drawing: DxfDrawing, highlightLayer: string | nul
         if (points.length < 2) break;
         const d = points.map((point) => `${n(point.x)},${n(-point.y)}`).join(' ');
         body.push(
-          entity.closed
-            ? `<polygon points="${d}" ${fillAttrs}/>`
-            : `<polyline points="${d}" ${attrs}/>`,
+          entity.closed ? `<polygon points="${d}" ${fillAttrs}/>` : `<polyline points="${d}" ${attrs}/>`,
         );
         break;
       }
@@ -77,9 +75,10 @@ export function planPreviewSvg(drawing: DxfDrawing, highlightLayer: string | nul
     }
   }
 
-  const more = drawing.entities.length > MAX_ENTITIES
-    ? `<text x="${n(view.x + view.w * 0.5)}" y="${n(view.y + view.h * 0.04)}" text-anchor="middle" font-size="${n(height / 40)}" fill="var(--amber)">表示要素を ${MAX_ENTITIES.toLocaleString()} 件に制限しています</text>`
-    : '';
+  const more =
+    drawing.entities.length > MAX_ENTITIES
+      ? `<text x="${n(view.x + view.w * 0.5)}" y="${n(view.y + view.h * 0.04)}" text-anchor="middle" font-size="${n(height / 40)}" fill="var(--amber)">表示要素を ${MAX_ENTITIES.toLocaleString()} 件に制限しています</text>`
+      : '';
 
   return `<svg viewBox="${n(view.x)} ${n(view.y)} ${n(view.w)} ${n(view.h)}" role="img" aria-label="図面プレビュー（${drawing.layers.length}レイヤ、${drawing.entities.length}要素）">
     <rect x="${n(view.x)}" y="${n(view.y)}" width="${n(view.w)}" height="${n(view.h)}" fill="transparent"/>
@@ -128,7 +127,12 @@ export function mountPlanPreview(
   const width = Math.max(bounds.maxX - bounds.minX, 0.001);
   const height = Math.max(bounds.maxY - bounds.minY, 0.001);
   const pad = Math.max(width, height) * 0.04 + 0.5;
-  const home: ViewBox = { x: bounds.minX - pad, y: -bounds.maxY - pad, w: width + pad * 2, h: height + pad * 2 };
+  const home: ViewBox = {
+    x: bounds.minX - pad,
+    y: -bounds.maxY - pad,
+    w: width + pad * 2,
+    h: height + pad * 2,
+  };
   let view: ViewBox = { ...home };
 
   const apply = () => {

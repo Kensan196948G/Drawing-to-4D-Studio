@@ -15,7 +15,9 @@ const dxfPath = fileURLToPath(new URL('../../src/web/public/samples/seawall_plan
 function loadDrawing() {
   const buffer = readFileSync(dxfPath);
   return parseDxf(
-    decodeDxfBuffer(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer),
+    decodeDxfBuffer(
+      buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
+    ),
   );
 }
 
@@ -74,7 +76,21 @@ describe('work type estimation', () => {
   });
 
   it('computes signed area consistently', () => {
-    expect(signedArea([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }])).toBe(1);
-    expect(signedArea([{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 1, y: 0 }])).toBe(-1);
+    expect(
+      signedArea([
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+      ]),
+    ).toBe(1);
+    expect(
+      signedArea([
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+        { x: 1, y: 1 },
+        { x: 1, y: 0 },
+      ]),
+    ).toBe(-1);
   });
 });

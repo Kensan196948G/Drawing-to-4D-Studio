@@ -31,7 +31,9 @@ export async function runMigrations(pool: pg.Pool): Promise<MigrationResult> {
   const files = readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith('.sql'))
     .sort();
-  const existing = await pool.query<{ id: string; checksum: string }>('SELECT id, checksum FROM schema_migrations');
+  const existing = await pool.query<{ id: string; checksum: string }>(
+    'SELECT id, checksum FROM schema_migrations',
+  );
   const appliedMap = new Map(existing.rows.map((row) => [row.id, row.checksum]));
   const applied: string[] = [];
   const skipped: string[] = [];
@@ -42,7 +44,9 @@ export async function runMigrations(pool: pg.Pool): Promise<MigrationResult> {
     const previous = appliedMap.get(file);
     if (previous) {
       if (previous !== checksum) {
-        throw new Error(`migration ${file} は適用済みですが内容が変わっています（checksum 不一致）。新しい migration を追加してください。`);
+        throw new Error(
+          `migration ${file} は適用済みですが内容が変わっています（checksum 不一致）。新しい migration を追加してください。`,
+        );
       }
       skipped.push(file);
       continue;
@@ -99,8 +103,14 @@ export async function verifyDatabase(pool: pg.Pool): Promise<VerifyResult> {
   const workTypes = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM work_types');
   add('work_types = 10', workTypes.rows[0]?.count === '10', workTypes.rows[0]?.count ?? '0');
 
-  const dictionary = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM dictionary_terms');
-  add('dictionary_terms >= 40', Number(dictionary.rows[0]?.count ?? 0) >= 40, dictionary.rows[0]?.count ?? '0');
+  const dictionary = await pool.query<{ count: string }>(
+    'SELECT count(*)::text AS count FROM dictionary_terms',
+  );
+  add(
+    'dictionary_terms >= 40',
+    Number(dictionary.rows[0]?.count ?? 0) >= 40,
+    dictionary.rows[0]?.count ?? '0',
+  );
 
   const sample = await pool.query<{ id: string }>("SELECT id FROM cases WHERE code = 'SAMPLE-KANPEKI'");
   add('sample case exists', sample.rows.length === 1, sample.rows[0]?.id ?? 'missing');
@@ -141,7 +151,11 @@ export async function verifyDatabase(pool: pg.Pool): Promise<VerifyResult> {
     `SELECT count(*)::text AS count FROM case_assignments a
       LEFT JOIN cases c ON c.id = a.case_id WHERE c.id IS NULL`,
   );
-  add('assignments have parent case', orphanAssignments.rows[0]?.count === '0', orphanAssignments.rows[0]?.count ?? '0');
+  add(
+    'assignments have parent case',
+    orphanAssignments.rows[0]?.count === '0',
+    orphanAssignments.rows[0]?.count ?? '0',
+  );
 
   const invalidElevations = await pool.query<{ count: string }>(
     'SELECT count(*)::text AS count FROM case_elevations WHERE enabled AND top_elev <= bottom_elev',
@@ -169,7 +183,9 @@ export async function verifyDatabase(pool: pg.Pool): Promise<VerifyResult> {
 async function reset(pool: pg.Pool, url: string): Promise<void> {
   const name = databaseName(url);
   if (!/^(d4d_studio|d4d_studio_test|d4d_studio_dev)$/.test(name) && process.env.ALLOW_RESET !== '1') {
-    throw new Error(`reset は d4d_studio / d4d_studio_test / d4d_studio_dev のみ許可します（対象: ${name}）。`);
+    throw new Error(
+      `reset は d4d_studio / d4d_studio_test / d4d_studio_dev のみ許可します（対象: ${name}）。`,
+    );
   }
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
   await pool.query('CREATE SCHEMA public');
@@ -204,7 +220,8 @@ async function main(): Promise<void> {
       }
       case 'verify': {
         const result = await verifyDatabase(pool);
-        for (const check of result.checks) console.info(`${check.ok ? 'PASS' : 'FAIL'} ${check.name} (${check.detail})`);
+        for (const check of result.checks)
+          console.info(`${check.ok ? 'PASS' : 'FAIL'} ${check.name} (${check.detail})`);
         console.info(result.ok ? 'VERIFY: PASS' : 'VERIFY: FAIL');
         if (!result.ok) process.exitCode = 1;
         break;

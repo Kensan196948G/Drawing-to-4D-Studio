@@ -14,7 +14,9 @@ const dxfPath = fileURLToPath(new URL('../../src/web/public/samples/seawall_plan
 function loadDrawing() {
   const buffer = readFileSync(dxfPath);
   return parseDxf(
-    decodeDxfBuffer(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer),
+    decodeDxfBuffer(
+      buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
+    ),
   );
 }
 

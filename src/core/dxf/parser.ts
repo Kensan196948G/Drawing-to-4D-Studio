@@ -526,15 +526,16 @@ function materializeOcsRecord(
     }
     case 'MTEXT': {
       const text = decodeDxfText(joinMText(record.fields));
+      const fields = mtextTopLevelFields(record.fields);
       return text
         ? [
             {
               type: 'text',
               layer,
-              position: pointFrom(record.fields, 10, 20),
-              height: pairNumber(record.fields, 40, 2.5),
+              position: pointFrom(fields, 10, 20),
+              height: pairNumber(fields, 40, 2.5),
               text,
-              rotation: pairNumber(record.fields, 50, 0),
+              rotation: mtextRotation(fields),
             } satisfies TextEntity,
           ]
         : [];
@@ -811,6 +812,29 @@ export function decodeDxfText(input: string): string {
   text = text.replace(/\\[A-Za-z][^;\\]*;/g, '');
   text = text.replace(/[{}]/g, '');
   return text.replace(/[\r\n]+/g, ' ').trim();
+}
+
+/**
+ * MTEXT のトップレベルのグループだけを返す。R2018 以降の埋め込みオブジェクト（101 "Embedded Object" 以降）では
+ * 10 が方向ベクトル、11 が挿入点と意味が入れ替わるため読まない（ezdxf src/ezdxf/entities/mtext.py）。
+ */
+function mtextTopLevelFields(fields: Pair[]): Pair[] {
+  const index = fields.findIndex((field) => field.code === 101 && field.value.trim() === 'Embedded Object');
+  return index >= 0 ? fields.slice(0, index) : fields;
+}
+
+/**
+ * MTEXT の回転（度）。X 軸方向ベクトル（11/21、WCS）があれば回転角（50）より優先する。
+ * 50 の単位は度（DXF リファレンスの「ラジアン」は誤記。ezdxf のソースコメントと実ファイルに基づく）。
+ */
+function mtextRotation(fields: Pair[]): number {
+  const x = Number.parseFloat(pairValue(fields, 11, ''));
+  const y = Number.parseFloat(pairValue(fields, 21, '0'));
+  // 方向ベクトルが数値で、長さが0でないときだけ使う。壊れた値なら回転角（50）へ戻す
+  if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0)) {
+    return normalizeDegrees((Math.atan2(y, x) * 180) / Math.PI);
+  }
+  return normalizeDegrees(pairNumber(fields, 50, 0));
 }
 
 function joinMText(fields: Pair[]): string {

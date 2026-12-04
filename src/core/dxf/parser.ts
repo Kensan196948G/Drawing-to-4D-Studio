@@ -732,16 +732,21 @@ function applyTransform(
         radius: entity.radius * Math.abs(transform.sx),
       };
     case 'arc': {
-      const start = mapAngle(entity.startAngle);
-      const end = mapAngle(entity.endAngle);
+      // 掃引角（反時計回り）は変換で変わらない。全周（0〜360°）が長さ0にならないよう、角度ではなく掃引角を保つ
+      const raw = entity.endAngle - entity.startAngle;
+      let sweep = ((raw % 360) + 360) % 360;
+      if (sweep === 0 && raw !== 0) sweep = 360;
+      // DXF の円弧は常に反時計回り。鏡像では元の始点が終点になる
+      const start = reflected
+        ? normalizeDegrees(mapAngle(entity.startAngle) - sweep)
+        : mapAngle(entity.startAngle);
       return {
         ...entity,
         layer,
         center: mapPoint(entity.center),
         radius: entity.radius * Math.abs(transform.sx),
-        // DXF の円弧は常に反時計回り。鏡像では始点と終点が入れ替わる
-        startAngle: reflected ? end : start,
-        endAngle: reflected ? start : end,
+        startAngle: start,
+        endAngle: clean(start + sweep),
       };
     }
     case 'text':

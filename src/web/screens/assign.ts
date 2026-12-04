@@ -14,14 +14,15 @@ const pendingLearn = new Map<string, string>();
 let refreshing = false;
 let pagehideInstalled = false;
 
-function flushLearn(ctx: AppContext, onlyLayer?: string): void {
+function flushLearn(ctx: AppContext, options: { keepalive?: boolean } = {}): void {
   const { state } = ctx;
   for (const [layer, code] of [...pendingLearn]) {
-    if (onlyLayer !== undefined && layer !== onlyLayer) continue;
     pendingLearn.delete(layer);
+    // 選んだ後に「辞書に登録」を外した場合は学習しない
+    if (state.learnFlags[layer] === false) continue;
     state.dictionary = learnLayerTerm(state.dictionary, layer, code);
     saveDictionary(state.dictionary);
-    void ctx.api.learn(layer, code).then((result) => {
+    void ctx.api.learn(layer, code, options).then((result) => {
       if (!result.ok)
         ctx.toast('warn', `辞書のサーバ保存に失敗しました（ブラウザには保存済み）: ${result.error ?? ''}`);
     });
@@ -185,7 +186,7 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
   const { state } = ctx;
   if (!pagehideInstalled) {
     pagehideInstalled = true;
-    window.addEventListener('pagehide', () => flushLearn(ctx));
+    window.addEventListener('pagehide', () => flushLearn(ctx, { keepalive: true }));
   }
   // 画面を離れる・別の操作で再描画するときも保留分を反映する（マウス操作だけで blur が起きない場合に備える）
   ctx.setCleanup(() => {
@@ -232,11 +233,15 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
       if (state.learnFlags[layer] !== false) pendingLearn.set(layer, workType.code);
       else pendingLearn.delete(layer);
       refreshKeepingLearn(ctx);
+      // 「未確定のみ表示」で行が消えた等、選択欄が残らないときは離れる操作が起きないのですぐ反映する
+      const stillShown = [...document.querySelectorAll<HTMLSelectElement>('select[data-select]')].some(
+        (item) => item.dataset.select === layer,
+      );
+      if (!stillShown) flushLearn(ctx);
     });
     select.addEventListener('blur', () => {
       if (refreshing) return;
-      const layer = select.dataset.select;
-      if (layer) flushLearn(ctx, layer);
+      flushLearn(ctx);
     });
   });
 

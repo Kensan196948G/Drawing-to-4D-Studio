@@ -55,10 +55,16 @@ export class ApiClient {
     }
   }
 
-  async learn(pattern: string, workTypeCode: string): Promise<{ ok: boolean; error?: string }> {
+  async learn(
+    pattern: string,
+    workTypeCode: string,
+    options: { keepalive?: boolean } = {},
+  ): Promise<{ ok: boolean; error?: string }> {
     try {
       await requestJson('/api/dictionary/learn', {
         method: 'POST',
+        // ページを閉じるとき（pagehide）も送信を続ける
+        keepalive: options.keepalive ?? false,
         body: JSON.stringify({ pattern, matchType: 'exact', workTypeCode, confidence: 1 }),
       });
       return { ok: true };

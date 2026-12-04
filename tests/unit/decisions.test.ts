@@ -126,6 +126,48 @@ describe('K-03 learned exact terms match layer names only', () => {
   });
 });
 
+describe('K-03 seed exact terms still match notes', () => {
+  it('keeps the built-in 「函」 term matching a note such as 「1号函」', () => {
+    // prettier-ignore
+    const drawing = dxf([
+      '0', 'LWPOLYLINE', '8', 'ZONE', '90', '4', '70', '1',
+      '10', '0', '20', '0', '10', '10', '20', '0', '10', '10', '20', '10', '10', '0', '20', '10',
+      '0', 'TEXT', '8', 'ZONE', '10', '5', '20', '5', '40', '1', '1', '1号函',
+    ]);
+    const seed: DictionaryTerm = {
+      id: 'seed-040-函',
+      pattern: '函',
+      matchType: 'exact',
+      workTypeCode: '040',
+      confidence: 0.6,
+      priority: 20,
+      source: 'seed',
+    };
+    const zone = estimateAssignments(drawing, [seed]).find((item) => item.layer === 'ZONE');
+    expect(zone?.candidates.some((candidate) => candidate.workTypeCode === '040')).toBe(true);
+  });
+});
+
+describe('K-02 full-circle arcs keep their sweep', () => {
+  // prettier-ignore
+  const block = [
+    '0', 'BLOCK', '8', '0', '2', 'R', '70', '0', '10', '0', '20', '0',
+    '0', 'ARC', '8', 'BL', '10', '0', '20', '0', '40', '1', '50', '0', '51', '360',
+    '0', 'ENDBLK', '8', '0',
+  ];
+  for (const [label, extra] of [
+    ['plain INSERT', []],
+    ['mirrored INSERT', ['230', '-1']],
+    ['rotated INSERT with negative scale', ['41', '-1', '50', '30']],
+  ] as const) {
+    it(`keeps 360° for a ${label}`, () => {
+      const drawing = dxf(['0', 'INSERT', '8', 'L', '2', 'R', '10', '0', '20', '0', ...extra], block);
+      const arc = ofType<ArcEntity>(drawing, 'arc')[0];
+      expect((arc?.endAngle ?? 0) - (arc?.startAngle ?? 0)).toBeCloseTo(360, 6);
+    });
+  }
+});
+
 describe('K-04 split schedule rows', () => {
   it('spans from the first start to the last end for the same work-type code', () => {
     const day = 86_400_000;

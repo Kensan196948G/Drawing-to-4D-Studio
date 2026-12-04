@@ -127,7 +127,7 @@ function matchDictionary(layer: string, notes: string[], dictionary: readonly Di
       }
     }
     // 学習した完全一致語はレイヤ名の照合だけに使う（K-03）。短いレイヤ名が注記に部分一致して誤候補になるため
-    if (term.matchType !== 'note' && term.matchType !== 'exact') {
+    if (term.matchType !== 'note' && !(term.matchType === 'exact' && term.source === 'learned')) {
       for (const note of normalizedNotes) {
         if (note.includes(pattern)) {
           found.push({

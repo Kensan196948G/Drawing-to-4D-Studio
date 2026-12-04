@@ -176,7 +176,7 @@ export class StudioRepository {
       : null;
 
     const scheduleRows = await this.pool.query(
-      `SELECT code, name, start_date::text AS start_date, end_date::text AS end_date FROM case_schedule_rows
+      `SELECT code, name, to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(end_date, 'YYYY-MM-DD') AS end_date FROM case_schedule_rows
         WHERE case_id = $1 ORDER BY sort_order`,
       [caseId],
     );

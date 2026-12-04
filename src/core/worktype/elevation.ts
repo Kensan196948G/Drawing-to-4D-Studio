@@ -56,8 +56,10 @@ export function extractElevationNotes(drawing: DxfDrawing): ElevationNote[] {
     const text = entity.text.normalize('NFKC').trim();
     if (!text || text.length > MAX_NOTE_TEXT) continue;
     // 複数行 MTEXT は1つの文字列に複数の注記を含むため、すべて走査する。
-    // 工種のヒントは「直前の注記の後ろから、この注記まで」の範囲で探す。
+    // 工種のヒントは「直前の注記の後ろから、この注記まで」の範囲で探し、無ければ直前の注記のヒントを引き継ぐ
+    // （例:「上部工 底面 +1.0 天端 +3.5」の天端も上部工）。
     let segmentStart = 0;
+    let previousHint: (typeof WORK_TYPE_HINTS)[number] | undefined;
     for (const match of text.matchAll(NOTE_PATTERN_ALL)) {
       const segmentEnd = (match.index ?? 0) + match[0].length;
       const segment = text.slice(segmentStart, segmentEnd);
@@ -66,7 +68,8 @@ export function extractElevationNotes(drawing: DxfDrawing): ElevationNote[] {
       const rawValue = Number.parseFloat((match[2] ?? '').replaceAll('+', ''));
       if (!Number.isFinite(rawValue)) continue;
       const kind: 'top' | 'bottom' = /底面|床掘底|法尻/.test(label) ? 'bottom' : 'top';
-      const hint = WORK_TYPE_HINTS.find((item) => item.pattern.test(segment));
+      const hint = WORK_TYPE_HINTS.find((item) => item.pattern.test(segment)) ?? previousHint;
+      previousHint = hint;
       const workTypeCode = hint?.code ?? (label === '天端' || label === '天端高' ? '040' : null);
       const id = `note-${notes.length}`;
       if (seen.has(`${workTypeCode}-${kind}-${rawValue}`)) continue;

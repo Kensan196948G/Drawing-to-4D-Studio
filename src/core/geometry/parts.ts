@@ -62,6 +62,7 @@ export function buildParts(
     const circles = entities.filter((entity): entity is CircleEntity => entity.type === 'circle');
     const contours: { points: Vec2[]; origin: 'closed' | 'auto-closed' }[] = [];
 
+    const rejected: (number | null)[] = [];
     for (const polyline of polylines) {
       if (polyline.closed) {
         contours.push({ points: tessellatePolyline(polyline), origin: 'closed' });
@@ -81,15 +82,20 @@ export function buildParts(
           detail: `終点と始点の差 ${gap.toFixed(2)} m。確認してください。`,
         });
       } else {
-        warnings.push({
-          layer: assignment.layer,
-          reason: '閉じられない輪郭を除外しました',
-          detail:
-            gap === null
-              ? '頂点が足りないため3D化できません。'
-              : `終点と始点の差 ${gap.toFixed(2)} m（自動補正の上限を超過）。ポリラインを閉じてください。`,
-        });
+        rejected.push(gap);
       }
+    }
+    if (rejected.length > 0) {
+      // 引出線など開いた線が多いレイヤで警告が膨らまないよう、レイヤ単位で1件にまとめる
+      const gaps = rejected.filter((gap): gap is number => gap !== null);
+      warnings.push({
+        layer: assignment.layer,
+        reason: `閉じられない輪郭 ${rejected.length} 本を除外しました`,
+        detail:
+          gaps.length > 0
+            ? `終点と始点の差が最大 ${Math.max(...gaps).toFixed(2)} m（自動補正の上限を超過）。ポリラインを閉じてください。`
+            : '頂点が足りないため3D化できません。',
+      });
     }
 
     if (contours.length === 0 && circles.length === 0) {

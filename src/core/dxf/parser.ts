@@ -404,6 +404,9 @@ function collectLegacyPolyline(
     if (!nested) break;
     const nestedType = nested.type.toUpperCase();
     if (nestedType === 'VERTEX') {
+      // スプラインの制御点（16）とポリフェイスメッシュの面レコード（128）は輪郭の頂点ではない
+      const vertexFlags = Math.trunc(pairNumber(nested.fields, 70, 0));
+      if ((vertexFlags & 16) !== 0 || (vertexFlags & 128) !== 0) continue;
       points.push(pointFrom(nested.fields, 10, 20));
       bulges.push(pairNumber(nested.fields, 42, 0));
     } else {
@@ -613,22 +616,24 @@ function parsePolylineFromRecord(record: RawEntity, layer: string): PolylineEnti
   const points: Vec2[] = [];
   const bulges: number[] = [];
   let current: Vec2 | null = null;
+  let currentBulge = 0;
   for (const field of record.fields) {
     if (field.code === 10) {
       if (current) {
         points.push(current);
-        bulges.push(0);
+        bulges.push(currentBulge);
       }
       current = { x: Number.parseFloat(field.value) || 0, y: 0 };
+      currentBulge = 0;
     } else if (field.code === 20 && current) {
       current.y = Number.parseFloat(field.value) || 0;
-    } else if (field.code === 42) {
-      bulges[bulges.length - 1] = Number.parseFloat(field.value) || 0;
+    } else if (field.code === 42 && current) {
+      currentBulge = Number.parseFloat(field.value) || 0;
     }
   }
   if (current) {
     points.push(current);
-    bulges.push(0);
+    bulges.push(currentBulge);
   }
   if (points.length < 2) return null;
   return {

@@ -444,7 +444,11 @@ class App {
     // 同じコードで別の図面（または別の案件）が保存済みなら、上書き前に確認する（DLG-02）
     const existing = overwriteConfirmed ? null : loadLocalCase(code);
     if (existing) {
-      const sameDrawing = (existing.drawing?.meta.sha256 ?? '') === (state.drawingSource?.sha256 ?? '');
+      // ハッシュが無い環境（http の LAN 等で crypto.subtle 不可）はファイル名とサイズで比べる
+      const fingerprint = (
+        source: { filename?: string; sizeBytes?: number; sha256?: string } | null | undefined,
+      ) => (source ? source.sha256 || `${source.filename ?? ''}:${source.sizeBytes ?? ''}` : '');
+      const sameDrawing = fingerprint(existing.drawing?.meta) === fingerprint(state.drawingSource);
       if (!sameDrawing || code !== state.caseMeta.code) {
         this.openConfirm({
           title: '保存済みの案件を上書き',

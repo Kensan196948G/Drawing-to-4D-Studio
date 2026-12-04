@@ -176,6 +176,66 @@ describe('legacy POLYLINE inside a BLOCK', () => {
   });
 });
 
+describe('legacy POLYLINE vertices', () => {
+  it('skips spline control points and polyface records', () => {
+    const drawing = dxf([
+      '0',
+      'POLYLINE',
+      '8',
+      'L',
+      '66',
+      '1',
+      '70',
+      '1',
+      '0',
+      'VERTEX',
+      '8',
+      'L',
+      '10',
+      '0',
+      '20',
+      '0',
+      '70',
+      '0',
+      '0',
+      'VERTEX',
+      '8',
+      'L',
+      '10',
+      '99',
+      '20',
+      '99',
+      '70',
+      '16',
+      '0',
+      'VERTEX',
+      '8',
+      'L',
+      '10',
+      '5',
+      '20',
+      '0',
+      '70',
+      '0',
+      '0',
+      'VERTEX',
+      '8',
+      'L',
+      '10',
+      '5',
+      '20',
+      '5',
+      '70',
+      '0',
+      '0',
+      'SEQEND',
+      '8',
+      'L',
+    ]);
+    expect(polylines(drawing)[0]?.points.map((point) => point.x)).toEqual([0, 5, 5]);
+  });
+});
+
 describe('elevation notes', () => {
   it('prefers the most confident note for the same work type and kind', () => {
     const drawing = dxf([
@@ -207,6 +267,31 @@ describe('elevation notes', () => {
     const notes = extractElevationNotes(drawing);
     const { elevations } = applyElevationNotes(defaultElevations(), notes);
     expect(elevations.find((entry) => entry.workTypeCode === '040')?.top).toBe(2);
+  });
+
+  it('carries the work-type hint to later notes in the same text', () => {
+    const drawing = dxf([
+      '0',
+      'TEXT',
+      '8',
+      'T',
+      '10',
+      '0',
+      '20',
+      '0',
+      '40',
+      '1',
+      '1',
+      '上部工 底面 +1.0 天端 +3.5',
+    ]);
+    const notes = extractElevationNotes(drawing);
+    expect(notes.map((note) => [note.workTypeCode, note.kind, note.value])).toEqual([
+      ['050', 'bottom', 1],
+      ['050', 'top', 3.5],
+    ]);
+    const { elevations } = applyElevationNotes(defaultElevations(), notes);
+    const caisson = defaultElevations().find((entry) => entry.workTypeCode === '040');
+    expect(elevations.find((entry) => entry.workTypeCode === '040')?.top).toBe(caisson?.top);
   });
 
   it('extracts every note from a multi-line MTEXT', () => {

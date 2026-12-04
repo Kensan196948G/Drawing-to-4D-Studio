@@ -417,22 +417,46 @@ function collectLegacyPolyline(
   }
   if (!record || points.length < 2) {
     // VERTEX を持たない POLYLINE は、自身の 10/20 を読む従来の経路へ
-    const fallback = record ? parsePolylineFromRecord(record, layer) : null;
+    const parsed = record ? parsePolylineFromRecord(record, layer) : null;
+    const fallback =
+      parsed && record && isMirroredOcs(record.fields)
+        ? (applyTransform(parsed, ORIGIN, MIRROR_OCS, layer) as PolylineEntity)
+        : parsed;
     return { entity: points.length === 0 ? fallback : null, next: Math.min(j, raw.length - 1) };
   }
+  const entity: PolylineEntity = {
+    type: 'polyline',
+    layer,
+    points,
+    closed: (Math.trunc(pairNumber(record.fields, 70, 0)) & 1) !== 0,
+    bulges: bulges.slice(0, points.length),
+  };
   return {
-    entity: {
-      type: 'polyline',
-      layer,
-      points,
-      closed: (Math.trunc(pairNumber(record.fields, 70, 0)) & 1) !== 0,
-      bulges: bulges.slice(0, points.length),
-    },
+    entity: isMirroredOcs(record.fields)
+      ? (applyTransform(entity, ORIGIN, MIRROR_OCS, layer) as PolylineEntity)
+      : entity,
     next: Math.min(j, raw.length - 1),
   };
 }
 
+/** 1件のレコードを図形にする。OCS で鏡像になっている2D図形は WCS へ直す（LINE・POINT・MTEXT は WCS のまま）。 */
 function materializeRecord(
+  record: RawEntity,
+  blocks: Map<string, BlockDefinition>,
+  layerNames: Set<string>,
+  warnings: string[],
+  depth: number,
+  stack: Set<string>,
+): DxfEntity[] {
+  const entities = materializeOcsRecord(record, blocks, layerNames, warnings, depth, stack);
+  const type = record.type.toUpperCase();
+  if (!OCS_TYPES.has(type) || !isMirroredOcs(record.fields)) return entities;
+  return entities.map((entity) => applyTransform(entity, ORIGIN, MIRROR_OCS, entity.layer));
+}
+
+const OCS_TYPES = new Set(['CIRCLE', 'ARC', 'LWPOLYLINE', 'TEXT', 'POLYLINE']);
+
+function materializeOcsRecord(
   record: RawEntity,
   blocks: Map<string, BlockDefinition>,
   layerNames: Set<string>,
@@ -552,6 +576,7 @@ function materializeRecord(
         sx: pairNumber(record.fields, 41, 1),
         sy: pairNumber(record.fields, 42, 1),
         rotation: pairNumber(record.fields, 50, 0),
+        mirrorX: isMirroredOcs(record.fields),
       };
       const mapped: DxfEntity[] = [];
       for (const entity of blockEntities) {
@@ -651,6 +676,8 @@ interface Transform {
   sx: number;
   sy: number;
   rotation: number;
+  /** INSERT 自身の押し出し方向が (0,0,-1) のとき、最後に X を反転する */
+  mirrorX?: boolean;
 }
 
 function applyTransform(
@@ -659,22 +686,44 @@ function applyTransform(
   transform: Transform,
   layerOverride: string,
 ): DxfEntity {
-  const mapPoint = (point: Vec2): Vec2 => {
-    const x = (point.x - base.x) * transform.sx;
-    const y = (point.y - base.y) * transform.sy;
-    const rad = (transform.rotation * Math.PI) / 180;
-    return {
-      x: x * Math.cos(rad) - y * Math.sin(rad) + transform.ox,
-      y: x * Math.sin(rad) + y * Math.cos(rad) + transform.oy,
-    };
+  const rad = (transform.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  // 拡大縮小 → 回転 → （必要なら）OCS の鏡像。平行移動を除いた線形部分。
+  const linear = (x: number, y: number): Vec2 => {
+    const scaledX = x * transform.sx;
+    const scaledY = y * transform.sy;
+    const rx = scaledX * cos - scaledY * sin;
+    const ry = scaledX * sin + scaledY * cos;
+    return { x: rx, y: ry };
   };
+  const finish = (point: Vec2): Vec2 => ({
+    x: clean(transform.mirrorX ? -point.x : point.x),
+    y: clean(point.y),
+  });
+  const mapPoint = (point: Vec2): Vec2 => {
+    const moved = linear(point.x - base.x, point.y - base.y);
+    return finish({ x: moved.x + transform.ox, y: moved.y + transform.oy });
+  };
+  const mapAngle = (degrees: number): number => {
+    const radians = (degrees * Math.PI) / 180;
+    const vector = finish(linear(Math.cos(radians), Math.sin(radians)));
+    return normalizeDegrees((Math.atan2(vector.y, vector.x) * 180) / Math.PI);
+  };
+  // 鏡像（負のスケールまたは OCS の Z が負）が奇数回なら回転の向きが逆になる
+  const reflected = transform.sx * transform.sy < 0 !== Boolean(transform.mirrorX);
   const layer = entity.layer && entity.layer !== '0' ? entity.layer : layerOverride;
 
   switch (entity.type) {
     case 'line':
       return { ...entity, layer, a: mapPoint(entity.a), b: mapPoint(entity.b) };
     case 'polyline':
-      return { ...entity, layer, points: entity.points.map(mapPoint) };
+      return {
+        ...entity,
+        layer,
+        points: entity.points.map(mapPoint),
+        bulges: reflected ? entity.bulges.map((bulge) => clean(-bulge)) : entity.bulges,
+      };
     case 'circle':
       return {
         ...entity,
@@ -682,22 +731,26 @@ function applyTransform(
         center: mapPoint(entity.center),
         radius: entity.radius * Math.abs(transform.sx),
       };
-    case 'arc':
+    case 'arc': {
+      const start = mapAngle(entity.startAngle);
+      const end = mapAngle(entity.endAngle);
       return {
         ...entity,
         layer,
         center: mapPoint(entity.center),
         radius: entity.radius * Math.abs(transform.sx),
-        startAngle: entity.startAngle + transform.rotation,
-        endAngle: entity.endAngle + transform.rotation,
+        // DXF の円弧は常に反時計回り。鏡像では始点と終点が入れ替わる
+        startAngle: reflected ? end : start,
+        endAngle: reflected ? start : end,
       };
+    }
     case 'text':
       return {
         ...entity,
         layer,
         position: mapPoint(entity.position),
         height: entity.height * Math.abs(transform.sy || 1),
-        rotation: entity.rotation + transform.rotation,
+        rotation: mapAngle(entity.rotation),
       };
     case 'point':
       return { ...entity, layer, position: mapPoint(entity.position) };
@@ -705,6 +758,27 @@ function applyTransform(
       return entity;
   }
 }
+
+function clean(value: number): number {
+  const rounded = Math.round(value * 1e9) / 1e9;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function normalizeDegrees(value: number): number {
+  const normalized = ((value % 360) + 360) % 360;
+  return clean(normalized === 360 ? 0 : normalized);
+}
+
+/** 押し出し方向が (0,0,-1)（鏡像で作図した2D図形）か。OCS の X が WCS の -X になる。 */
+function isMirroredOcs(fields: Pair[]): boolean {
+  const nz = pairNumber(fields, 230, 1);
+  return (
+    nz < 0 && Math.abs(pairNumber(fields, 210, 0)) < 1 / 64 && Math.abs(pairNumber(fields, 220, 0)) < 1 / 64
+  );
+}
+
+const MIRROR_OCS: Transform = { ox: 0, oy: 0, sx: 1, sy: 1, rotation: 0, mirrorX: true };
+const ORIGIN: Vec2 = { x: 0, y: 0 };
 
 // ---------------------------------------------------------------------------
 // text decoding
@@ -725,7 +799,8 @@ export function decodeDxfText(input: string): string {
     String.fromCodePoint(Number.parseInt(hex, 16)),
   );
   text = text.replace(/%%([dcpuo])/gi, (match, code: string) => CONTROL_CHARS[code.toLowerCase()] ?? match);
-  text = text.replace(/\\P/gi, ' ');
+  // 改行は大文字の \P だけ。小文字の \p...; は段落書式なので下の汎用ルールで取り除く
+  text = text.replace(/\\P/g, ' ');
   text = text.replace(/\\~/g, ' ');
   text = text.replace(/\\S([^;]*);/g, (_match, inner: string) => inner.replace(/\^/g, '/'));
   text = text.replace(/\\[A-Za-z][^;\\]*;/g, '');

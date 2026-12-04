@@ -6,6 +6,38 @@ import { mountPlanPreview } from '../plan-preview.js';
 import { pendingCount, saveDictionary } from '../state.js';
 import { escapeHtml, fmtPct, icon } from '../ui.js';
 
+/**
+ * 辞書学習の保留分（K-06）。工種は選んだ時点で反映するが、学習とサーバ送信は選択欄から離れたときに
+ * 最後の工種で1回だけ行う。Chrome では閉じた選択欄を矢印キーで動かすたびに change が起きるため。
+ */
+const pendingLearn = new Map<string, string>();
+let refreshing = false;
+let pagehideInstalled = false;
+
+function flushLearn(ctx: AppContext, onlyLayer?: string): void {
+  const { state } = ctx;
+  for (const [layer, code] of [...pendingLearn]) {
+    if (onlyLayer !== undefined && layer !== onlyLayer) continue;
+    pendingLearn.delete(layer);
+    state.dictionary = learnLayerTerm(state.dictionary, layer, code);
+    saveDictionary(state.dictionary);
+    void ctx.api.learn(layer, code).then((result) => {
+      if (!result.ok)
+        ctx.toast('warn', `辞書のサーバ保存に失敗しました（ブラウザには保存済み）: ${result.error ?? ''}`);
+    });
+  }
+}
+
+/** 同じ画面内の再描画。古い選択欄が外れるときの blur で学習しないようにする。 */
+function refreshKeepingLearn(ctx: AppContext): void {
+  refreshing = true;
+  try {
+    ctx.refresh();
+  } finally {
+    refreshing = false;
+  }
+}
+
 export function renderAssign(ctx: AppContext): string {
   const { state } = ctx;
   if (!state.drawing) {
@@ -151,6 +183,14 @@ function rowHtml(ctx: AppContext, assignment: Assignment): string {
 
 export function mountAssign(ctx: AppContext, root: HTMLElement): void {
   const { state } = ctx;
+  if (!pagehideInstalled) {
+    pagehideInstalled = true;
+    window.addEventListener('pagehide', () => flushLearn(ctx));
+  }
+  // 画面を離れる・別の操作で再描画するときも保留分を反映する（マウス操作だけで blur が起きない場合に備える）
+  ctx.setCleanup(() => {
+    if (!refreshing) flushLearn(ctx);
+  });
   root.querySelectorAll<HTMLInputElement>('[data-learn]').forEach((input) => {
     input.addEventListener('change', () => {
       const layer = input.dataset.learn;
@@ -170,7 +210,8 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
         assignment.confirmed = true;
         assignment.source = 'manual';
         assignment.confidence = 0;
-        ctx.refresh();
+        pendingLearn.delete(layer);
+        refreshKeepingLearn(ctx);
         return;
       }
       if (select.value === '') {
@@ -178,7 +219,8 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
         assignment.confirmed = false;
         assignment.source = 'none';
         assignment.confidence = 0;
-        ctx.refresh();
+        pendingLearn.delete(layer);
+        refreshKeepingLearn(ctx);
         return;
       }
       const workType = workTypeByCode(select.value);
@@ -187,18 +229,14 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
       assignment.confidence = 1;
       assignment.source = 'manual';
       assignment.confirmed = true;
-      if (state.learnFlags[layer] !== false) {
-        state.dictionary = learnLayerTerm(state.dictionary, layer, workType.code);
-        saveDictionary(state.dictionary);
-        void ctx.api.learn(layer, workType.code).then((result) => {
-          if (!result.ok)
-            ctx.toast(
-              'warn',
-              `辞書のサーバ保存に失敗しました（ブラウザには保存済み）: ${result.error ?? ''}`,
-            );
-        });
-      }
-      ctx.refresh();
+      if (state.learnFlags[layer] !== false) pendingLearn.set(layer, workType.code);
+      else pendingLearn.delete(layer);
+      refreshKeepingLearn(ctx);
+    });
+    select.addEventListener('blur', () => {
+      if (refreshing) return;
+      const layer = select.dataset.select;
+      if (layer) flushLearn(ctx, layer);
     });
   });
 
@@ -254,6 +292,7 @@ export function mountAssign(ctx: AppContext, root: HTMLElement): void {
   });
 
   root.querySelector('[data-action="next"]')?.addEventListener('click', () => {
+    flushLearn(ctx);
     const pending = pendingCount(state);
     if (pending > 0) {
       ctx.confirm({

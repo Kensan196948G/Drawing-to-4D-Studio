@@ -124,3 +124,27 @@ test.describe('regressions (2026-12-04)', () => {
     await expect(page.locator('#toast')).toContainText('上書き確認（別図面）');
   });
 });
+
+test.describe('decisions (2026-12-04)', () => {
+  test('K-06: dictionary learning runs once, with the last choice, when the select loses focus', async ({
+    page,
+  }) => {
+    const learned: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/api/dictionary/learn')) {
+        learned.push(request.postData() ?? '');
+      }
+    });
+    await openAssignWithSample(page);
+    const select = page.locator('select[data-testid="select-Layer3"]');
+    await select.focus();
+    await select.selectOption('040');
+    await select.selectOption('045');
+    await expect(page.locator('select[data-testid="select-Layer3"]')).toHaveValue('045');
+    expect(learned).toHaveLength(0);
+
+    await page.getByTestId('layer-table').locator('th').first().click();
+    await expect.poll(() => learned.length).toBe(1);
+    expect(JSON.parse(learned[0] ?? '{}')).toMatchObject({ pattern: 'Layer3', workTypeCode: '045' });
+  });
+});

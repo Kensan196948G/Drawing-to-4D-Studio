@@ -233,4 +233,13 @@ Playwright は Chromium headless shell 1.65.1 を使用。画面証拠は `docs/
 | テストDB | 共有するため、保存する案件コードにブラウザ名を付けた（`E2E-CASE-<browser>` など）                                                                                                  |
 | 結果     | **Firefox 18件・WebKit 18件、計36件成功**（Firefox 159.0 / WebKit 27.2、Playwright 1.65.1）                                                                                        |
 
+事前準備（Linux 専用・初回のみ）:
+
+```bash
+sudo apt install xvfb
+pnpm exec playwright install --with-deps firefox webkit
+```
+
+注意: 8791 番で E2E サーバが既に動いていると再利用され、テストDBが作り直されない。続けて実行するときは既存サーバを止めてから実行する。
+
 経緯: ヘッドレス Firefox で4D表示の2件が失敗 → `webgl.force-enabled` 等の設定では解消せず → Mesa と Xvfb が導入済みであることを確認し、画面ありモードへ方針を変更して解消（3 Round）。
